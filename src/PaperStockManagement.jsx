@@ -299,7 +299,7 @@ const PaperStockManagement = () => {
 
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this paper stock?")) return;
+    if (!window.confirm("Move this paper stock to Recycle Bin?")) return;
     try {
       await fetch(`${API_BASE_URL}/api/paper-stock/${id}`, { method: 'DELETE' });
       fetchStock();

@@ -371,7 +371,7 @@ export function generatePrintHtml(elementId, options = {}) {
           }
           .job-card-print-table .job-card-section-title {
             font-weight: 900 !important;
-            font-size: 11px !important;
+            font-size: 14px !important;
             letter-spacing: 0.06em !important;
             color: #000 !important;
             background-color: #d9e9f7 !important;
@@ -382,22 +382,52 @@ export function generatePrintHtml(elementId, options = {}) {
           .job-card-print-table .tax-field-colon {
             font-weight: 900 !important;
             color: #000 !important;
-            font-size: 10px !important;
+            font-size: 13.5px !important;
           }
           .job-card-print-table .tax-field-value {
             font-weight: 800 !important;
             color: #000 !important;
-            font-size: 11px !important;
+            font-size: 14.5px !important;
           }
           .job-card-print-table .job-card-work-instructions-text {
             font-weight: 900 !important;
             color: #000 !important;
-            font-size: 14px !important;
+            font-size: 16px !important;
             line-height: 1.55 !important;
+          }
+          .job-card-print-table .job-card-header-party-name,
+          .job-card-header-party-name,
+          .job-card-header-party-name * {
+            font-weight: 900 !important;
+            color: #000000 !important;
+            font-size: 16px !important;
+            margin-top: 3px !important;
+          }
+          .job-card-print-table .job-card-header-party-name .party-name-value,
+          .job-card-print-table .job-card-header-party-name .party-name-value * {
+            font-weight: 900 !important;
+            color: #000000 !important;
+            font-size: 18px !important;
+            text-transform: uppercase !important;
           }
           .job-card-print-table tr:last-child td {
             vertical-align: bottom !important;
             padding-bottom: 5mm !important;
+          }
+          .job-card-print-table td {
+            font-size: 14px !important;
+          }
+          .job-card-print-table .tax-fields-inner td {
+            font-size: 14px !important;
+            padding: 1.5px 2px !important;
+          }
+          .job-card-top-header p,
+          .job-card-company-header p {
+            font-size: 12.5px !important;
+            line-height: 1.35 !important;
+          }
+          .job-card-top-header .tax-field-label {
+            font-size: 12.5px !important;
           }
           ` : ''}
           ${isChallan ? `

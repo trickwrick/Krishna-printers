@@ -240,6 +240,9 @@ router.post('/', async (req, res) => {
     if (partyName && !req.body.companyName) {
       req.body.companyName = partyName;
     }
+    if (!req.body.partyName && req.body.companyName) {
+      req.body.partyName = req.body.companyName;
+    }
 
     // Sanitize numeric fields so empty form strings don't cause cast issues
     if (req.body.coverPaperCount === '' || req.body.coverPaperCount === null) {
@@ -257,6 +260,19 @@ router.post('/', async (req, res) => {
     } else if (req.body.completionDays !== undefined && req.body.completionDays !== null) {
       const parsedDays = Number(req.body.completionDays);
       req.body.completionDays = isNaN(parsedDays) ? undefined : parsedDays;
+    }
+
+    if (typeof req.body.additionalPrintingQtys === 'string') {
+      try {
+        req.body.additionalPrintingQtys = JSON.parse(req.body.additionalPrintingQtys);
+      } catch {
+        req.body.additionalPrintingQtys = req.body.additionalPrintingQtys ? [req.body.additionalPrintingQtys] : [];
+      }
+    }
+    if (Array.isArray(req.body.additionalPrintingQtys)) {
+      req.body.additionalPrintingQtys = req.body.additionalPrintingQtys
+        .map(q => String(q).trim())
+        .filter(Boolean);
     }
 
     // Check if updating existing job card

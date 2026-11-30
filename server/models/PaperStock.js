@@ -84,6 +84,14 @@ const paperStockSchema = new mongoose.Schema({
     enum: ['Company paper', 'Party paper'],
     default: 'Company paper'
   },
+  isDeleted: {
+    type: Boolean,
+    default: false
+  },
+  deletedAt: {
+    type: Date,
+    default: null
+  },
   createdAt: { 
     type: Date, 
     default: Date.now 

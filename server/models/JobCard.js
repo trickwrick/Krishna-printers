@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 const jobCardSchema = new mongoose.Schema({
-  partyName: { type: String, required: true },
+  partyName: { type: String, default: '' },
   companyName: { type: String }, // redundant alias for backward compatibility
   address: { type: String },
   contactNo: { type: String },
@@ -42,7 +42,8 @@ const jobCardSchema = new mongoose.Schema({
     stockId: { type: mongoose.Schema.Types.ObjectId, ref: 'PaperStock' },
     paperName: { type: String, trim: true },
     gsm: { type: String, trim: true },
-    quantity: { type: Number, default: 0 }
+    quantity: { type: Number, default: 0 },
+    paperDetails: { type: String, trim: true }
   }],
   innerPaperLines: [{
     stockId: { type: mongoose.Schema.Types.ObjectId, ref: 'PaperStock' },
@@ -65,6 +66,7 @@ const jobCardSchema = new mongoose.Schema({
   plateType: { type: String, default: 'New' },
   plateQty: { type: String, default: "0" },
   printingQty: { type: String, default: "0" },
+  additionalPrintingQtys: [{ type: String, trim: true }],
   lamination: { type: String },
   laminationSide: { type: String },
   laminationSize: { type: String },

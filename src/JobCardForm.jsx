@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import DatePicker from 'react-datepicker';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { AlertCircle, Check, ChevronDown, Layers, Search, FileText, Printer, X, ImagePlus, PlusCircle, Loader2, ZoomIn, Eye, Download, ExternalLink, ArrowLeft, CheckCircle2, Clock, History } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, Layers, Search, FileText, Printer, X, ImagePlus, PlusCircle, Plus, Trash2, Loader2, ZoomIn, Eye, Download, ExternalLink, ArrowLeft, CheckCircle2, Clock, History } from 'lucide-react';
 import { rememberPlateUsage, resolvePlateUseCount } from './utils/plateUsage';
 import { mergePaperSizes } from './utils/paperStockSizes';
-import { SELLER, TaxFieldsTable, fmtTaxDate, CompanyBrandName } from './utils/taxDocumentPrint';
+import { SELLER, TaxFieldsTable, fmtTaxDate, CompanyBrandName, formatPrintingQtyDisplay, getFinishingProcessRows, getPaperStockRows } from './utils/taxDocumentPrint';
 import { API_BASE_URL } from './utils/apiBase';
 import { printElement } from './utils/printDocument';
 import { downloadAsPDF } from './utils/pdfExport';
@@ -111,6 +111,21 @@ export default function JobCardForm() {
   const [paperGSM, setPaperGSM] = useState(editData?.paperGSM || '');
   const [paperSearchTerm, setPaperSearchTerm] = useState('');
   const [isPaperDropdownOpen, setIsPaperDropdownOpen] = useState(false);
+  const [additionalPapers, setAdditionalPapers] = useState(() => {
+    if (Array.isArray(editData?.coverPaperLines) && editData.coverPaperLines.length > 1) {
+      return editData.coverPaperLines.slice(1).map(p => ({
+        stockId: p.stockId || '',
+        paperName: p.paperName || '',
+        paperLabel: p.paperName || '',
+        gsm: p.gsm || '',
+        quantity: p.quantity !== undefined && p.quantity !== null && p.quantity !== 0 ? p.quantity : '',
+        details: p.paperDetails || ''
+      }));
+    }
+    return [];
+  });
+  const [openDropdownPaperIdx, setOpenDropdownPaperIdx] = useState(null);
+  const [extraPaperSearchTerms, setExtraPaperSearchTerms] = useState({});
   const [selectedInnerPaper, setSelectedInnerPaper] = useState(editData?.innerPaper || '');
   const [selectedInnerPaperLabel, setSelectedInnerPaperLabel] = useState(editData?.innerPaper || '');
   const [innerPaperSearchTerm, setInnerPaperSearchTerm] = useState('');
@@ -165,7 +180,7 @@ export default function JobCardForm() {
           return details.filter(d => d.type !== 'Old Plate').map(d => d.size);
         }
         return sizes.filter(s => details[s]?.type !== 'Old Plate');
-      } catch(e) { return sizes; }
+      } catch (e) { return sizes; }
     }
     return sizes;
   });
@@ -182,7 +197,7 @@ export default function JobCardForm() {
           return details.filter(d => d.type === 'Old Plate').map(d => d.size);
         }
         return sizes.filter(s => details[s]?.type === 'Old Plate');
-      } catch(e) { return []; }
+      } catch (e) { return []; }
     }
     return sizes;
   });
@@ -199,8 +214,8 @@ export default function JobCardForm() {
         } else {
           const obj = {};
           Object.keys(parsed).forEach(size => {
-             const d = parsed[size];
-             obj[`${size}_${d.type || 'New Plate'}`] = { qty: d.qty, color: d.color };
+            const d = parsed[size];
+            obj[`${size}_${d.type || 'New Plate'}`] = { qty: d.qty, color: d.color };
           });
           return obj;
         }
@@ -220,6 +235,47 @@ export default function JobCardForm() {
   const [gstNo, setGstNo] = useState(editData?.gstNo || '');
   const [jobQty, setJobQty] = useState(editData?.jobQty || '');
   const [printingQty, setPrintingQty] = useState(editData?.printingQty || '');
+  const [additionalPrintingQtys, setAdditionalPrintingQtys] = useState(() => {
+    if (Array.isArray(editData?.additionalPrintingQtys)) {
+      return editData.additionalPrintingQtys.filter(q => q !== undefined && q !== null && String(q).trim() !== '').map(String);
+    }
+    return [];
+  });
+
+  const handleAddPrintingQty = () => {
+    setAdditionalPrintingQtys((prev) => [...prev, '']);
+  };
+
+  const handleAddPaper = () => {
+    setAdditionalPapers(prev => [
+      ...prev,
+      { stockId: '', paperName: '', paperLabel: '', gsm: '', quantity: '', details: '' }
+    ]);
+  };
+
+  const handleUpdateAdditionalPaper = (index, field, value) => {
+    setAdditionalPapers(prev => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
+
+  const handleRemoveAdditionalPaper = (index) => {
+    setAdditionalPapers(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleUpdateAdditionalPrintingQty = (index, value) => {
+    setAdditionalPrintingQtys((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const handleRemoveAdditionalPrintingQty = (index) => {
+    setAdditionalPrintingQtys((prev) => prev.filter((_, i) => i !== index));
+  };
   const [jobAttachments, setJobAttachments] = useState(() => getJobAttachments(editData));
   const [attachmentsDirty, setAttachmentsDirty] = useState(false);
   const [previewAttachmentModal, setPreviewAttachmentModal] = useState(null);
@@ -278,7 +334,8 @@ export default function JobCardForm() {
       innerPaper: selectedInnerPaper,
       innerPaperGSM,
       jobQty,
-      printingQty: fd.get('printingQty'),
+      printingQty: fd.get('printingQty') || printingQty,
+      additionalPrintingQtys: additionalPrintingQtys.filter(q => q && String(q).trim() !== ''),
       printSheet: printSide,
       bindingNote: JSON.stringify(finishingRows),
       notes: remarks,
@@ -296,12 +353,22 @@ export default function JobCardForm() {
       finishingDripOffQty: finishingDripOffQty || '',
       finishingLamination: finishingLamination || '',
       finishingLaminationQty: finishingLaminationQty || '',
-      coverPaperLines: selectedPaper ? [{
-        stockId: activeCoverStock?._id || selectedPaperStockId || null,
-        paperName: selectedPaper,
-        gsm: paperGSM,
-        quantity: Number(fd.get('coverPaperCount')) || 0
-      }] : [],
+      coverPaperLines: [
+        ...(selectedPaper ? [{
+          stockId: activeCoverStock?._id || selectedPaperStockId || null,
+          paperName: selectedPaper,
+          gsm: paperGSM,
+          quantity: Number(fd.get('coverPaperCount')) || 0,
+          paperDetails: coverPaperDetails
+        }] : []),
+        ...additionalPapers.filter(p => p.paperName && p.paperName.trim()).map(p => ({
+          stockId: p.stockId || null,
+          paperName: p.paperName,
+          gsm: p.gsm,
+          quantity: Number(p.quantity) || 0,
+          paperDetails: p.details || ''
+        }))
+      ],
       innerPaperLines: selectedInnerPaper ? [{ paperName: selectedInnerPaper, gsm: innerPaperGSM, quantity: innerPaperCount || 0 }] : [],
       // Boolean conversion for binding checkboxes
     };
@@ -360,11 +427,8 @@ export default function JobCardForm() {
   };
 
   const validateForm = (fd) => {
-    const errors = [];
-    if (!String(fd.get('partyName') || '').trim()) errors.push('Party Name');
-    if (!String(fd.get('jobName') || '').trim()) errors.push('Job Name');
-    if (!newPlateSizes.length && !oldPlateSizes.length) errors.push('Plate Size');
-    return errors;
+    // No mandatory fields — user can save empty or partial job card
+    return [];
   };
 
   const filteredPartySuggestions = React.useMemo(() => {
@@ -715,7 +779,7 @@ export default function JobCardForm() {
 
       if (res.ok) {
         const updatedStocks = await fetchPaperStocksList();
-        
+
         // Auto-select this newly created paper in Job Card
         const found = updatedStocks.find(s => s._id === data._id) || data;
         setSelectedPaperStockId(found._id);
@@ -834,7 +898,7 @@ export default function JobCardForm() {
     setFormErrors([]);
 
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{"name": "Admin"}');
-    
+
     const jobCard = {
       createdBy: editData?.createdBy || currentUser.name,
       userName: currentUser.name || 'Admin',
@@ -888,13 +952,25 @@ export default function JobCardForm() {
       bindingGlue: fd.get('bindingGlue') === 'on',
       bindingKachhi: fd.get('bindingKachhi') === 'on',
       bindingPukki: fd.get('bindingPukki') === 'on',
-      coverPaperLines: selectedPaper ? [{
-        stockId: activeCoverStock?._id || selectedPaperStockId || null,
-        paperName: selectedPaper,
-        gsm: paperGSM,
-        quantity: Number(fd.get('coverPaperCount')) || 0
-      }] : [],
+      coverPaperLines: [
+        ...(selectedPaper ? [{
+          stockId: activeCoverStock?._id || selectedPaperStockId || null,
+          paperName: selectedPaper,
+          gsm: paperGSM,
+          quantity: Number(fd.get('coverPaperCount')) || 0,
+          paperDetails: coverPaperDetails
+        }] : []),
+        ...additionalPapers.filter(p => p.paperName && p.paperName.trim()).map(p => ({
+          stockId: p.stockId || null,
+          paperName: p.paperName,
+          gsm: p.gsm,
+          quantity: Number(p.quantity) || 0,
+          paperDetails: p.details || ''
+        }))
+      ],
       innerPaperLines: selectedInnerPaper ? [{ paperName: selectedInnerPaper, gsm: innerPaperGSM, quantity: innerPaperCount || 0 }] : [],
+      printingQty: fd.get('printingQty') || printingQty,
+      additionalPrintingQtys: additionalPrintingQtys.filter(q => q && String(q).trim() !== ''),
     };
 
     const saveAndOpenList = async () => {
@@ -1026,8 +1102,8 @@ export default function JobCardForm() {
               <label
                 key={size}
                 className={`flex items-center justify-center gap-2 h-10 border rounded-lg px-3 cursor-pointer text-sm transition-all ${isChecked
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 font-semibold ring-2 ring-indigo-500/20'
-                    : 'border-gray-200 hover:border-gray-300 text-gray-700 bg-gray-50 hover:bg-white'
+                  ? 'border-indigo-500 bg-indigo-50 text-indigo-700 font-semibold ring-2 ring-indigo-500/20'
+                  : 'border-gray-200 hover:border-gray-300 text-gray-700 bg-gray-50 hover:bg-white'
                   }`}
               >
                 <input
@@ -1042,63 +1118,64 @@ export default function JobCardForm() {
             );
           })}
         </div>
-        
+
         {sizes.length > 0 && (
           <div className="mt-5 space-y-3">
             {sizes.map((size) => {
               const dKey = `${size}_${type}`;
               const dVal = plateSizeDetails[dKey] || { qty: 1, color: 'Single color' };
               return (
-              <div key={size} className="flex flex-col lg:flex-row lg:items-center gap-4 p-4 bg-gray-50 border border-gray-200 rounded-xl transition-all hover:border-indigo-200">
-                <div className="flex items-center gap-3 min-w-32">
-                  <span className="font-semibold text-gray-900">{size}</span>
-                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${isNew ? 'bg-indigo-100 text-indigo-700' : 'bg-orange-100 text-orange-800'}`}>
-                    {type}
-                  </span>
-                </div>
-                
-                <div className="flex flex-wrap items-center gap-4 w-full">
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs font-medium text-gray-600 shrink-0">Sets:</label>
-                    <div className="flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500">
-                      <button
-                        type="button"
-                        className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 transition-colors font-medium"
-                        onClick={() => handlePlateDetailsChange(size, type, 'qty', Math.max(1, (dVal.qty || 1) - 1))}
-                      >-</button>
-                      <input
-                        type="number"
-                        className="w-14 text-center text-sm border-x border-gray-300 py-1.5 focus:outline-none font-semibold text-gray-800"
-                        value={dVal.qty || 1}
-                        onChange={(e) => handlePlateDetailsChange(size, type, 'qty', parseInt(e.target.value) || 1)}
-                        min="1"
-                      />
-                      <button
-                        type="button"
-                        className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 transition-colors font-medium"
-                        onClick={() => handlePlateDetailsChange(size, type, 'qty', (dVal.qty || 1) + 1)}
-                      >+</button>
+                <div key={size} className="flex flex-col lg:flex-row lg:items-center gap-4 p-4 bg-gray-50 border border-gray-200 rounded-xl transition-all hover:border-indigo-200">
+                  <div className="flex items-center gap-3 min-w-32">
+                    <span className="font-semibold text-gray-900">{size}</span>
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${isNew ? 'bg-indigo-100 text-indigo-700' : 'bg-orange-100 text-orange-800'}`}>
+                      {type}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 w-full">
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs font-medium text-gray-600 shrink-0">Sets:</label>
+                      <div className="flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500">
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 transition-colors font-medium"
+                          onClick={() => handlePlateDetailsChange(size, type, 'qty', Math.max(1, (dVal.qty || 1) - 1))}
+                        >-</button>
+                        <input
+                          type="number"
+                          className="w-14 text-center text-sm border-x border-gray-300 py-1.5 focus:outline-none font-semibold text-gray-800"
+                          value={dVal.qty || 1}
+                          onChange={(e) => handlePlateDetailsChange(size, type, 'qty', parseInt(e.target.value) || 1)}
+                          min="1"
+                        />
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 transition-colors font-medium"
+                          onClick={() => handlePlateDetailsChange(size, type, 'qty', (dVal.qty || 1) + 1)}
+                        >+</button>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-1 min-w-40">
+                      <label className="text-xs font-medium text-gray-600 shrink-0">Color:</label>
+                      <select
+                        className="text-sm border border-gray-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-full font-medium text-gray-800 bg-white cursor-pointer"
+                        value={dVal.color || 'Single color'}
+                        onChange={(e) => handlePlateDetailsChange(size, type, 'color', e.target.value)}
+                      >
+                        <option value="Single color">Single color</option>
+                        <option value="Two color">Two color</option>
+                        <option value="Three color">Three color</option>
+                        <option value="Multi color">Multi color</option>
+                        <option value="CMYK">CMYK</option>
+                        <option value="Panton">Panton</option>
+                        <option value="Black&White">Black&White</option>
+                      </select>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-1 min-w-40">
-                    <label className="text-xs font-medium text-gray-600 shrink-0">Color:</label>
-                    <select
-                      className="text-sm border border-gray-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-full font-medium text-gray-800 bg-white cursor-pointer"
-                      value={dVal.color || 'Single color'}
-                      onChange={(e) => handlePlateDetailsChange(size, type, 'color', e.target.value)}
-                    >
-                      <option value="Single color">Single color</option>
-                      <option value="Two color">Two color</option>
-                      <option value="Three color">Three color</option>
-                      <option value="Multi color">Multi color</option>
-                      <option value="CMYK">CMYK</option>
-                      <option value="Panton">Panton</option>
-                      <option value="Black&White">Black&White</option>
-                    </select>
-                  </div>
                 </div>
-              </div>
-            )})}
+              )
+            })}
           </div>
         )}
       </div>
@@ -1153,14 +1230,14 @@ export default function JobCardForm() {
 
         <div className="space-y-6 sm:space-y-8">
           {/* Section 1: Basic Details */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-blue-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Basic Details
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               <div className="flex flex-col relative" ref={partyDropdownRef}>
-                <label className="text-sm font-medium text-gray-700 mb-1">Party Name *</label>
+                <label className="text-sm font-medium text-gray-700 mb-1">Party Name</label>
                 <input
                   type="text"
                   name="partyName"
@@ -1170,7 +1247,6 @@ export default function JobCardForm() {
                     setIsPartyDropdownOpen(true);
                   }}
                   onFocus={() => setIsPartyDropdownOpen(true)}
-                  required
                   autoComplete="off"
                   className="h-10 border border-gray-200 rounded-lg px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                   placeholder="Enter party name"
@@ -1250,15 +1326,60 @@ export default function JobCardForm() {
                 />
               </div>
               <div className="flex flex-col">
-                <label className="text-sm font-medium text-gray-700 mb-1">Printing Quantity</label>
-                <input
-                  type="text"
-                  name="printingQty"
-                  value={printingQty}
-                  onChange={(e) => setPrintingQty(e.target.value)}
-                  className="h-10 border border-gray-200 rounded-lg px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Enter Quantity"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium text-gray-700">Printing Quantity</label>
+                  <button
+                    type="button"
+                    onClick={handleAddPrintingQty}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md transition-colors"
+                    title="Add another printing quantity"
+                  >
+                    <Plus size={13} />
+                    <span>Add Qty</span>
+                  </button>
+                </div>
+                <div className="flex gap-2 items-center">
+                  <input
+                    type="text"
+                    name="printingQty"
+                    value={printingQty}
+                    onChange={(e) => setPrintingQty(e.target.value)}
+                    className="flex-1 h-10 border border-gray-200 rounded-lg px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    placeholder="Enter Quantity"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddPrintingQty}
+                    className="h-10 w-10 shrink-0 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all border border-blue-200 shadow-sm active:scale-95"
+                    title="Add another printing quantity"
+                  >
+                    <Plus size={18} />
+                  </button>
+                </div>
+
+                {additionalPrintingQtys.length > 0 && (
+                  <div className="space-y-2 mt-2 pt-2 border-t border-dashed border-gray-200">
+                    {additionalPrintingQtys.map((qtyVal, idx) => (
+                      <div key={idx} className="flex gap-2 items-center animate-in fade-in slide-in-from-top-1 duration-150">
+                        <input
+                          type="text"
+                          value={qtyVal}
+                          onChange={(e) => handleUpdateAdditionalPrintingQty(idx, e.target.value)}
+                          placeholder={`Extra Qty ${idx + 2}`}
+                          className="flex-1 h-9 border border-blue-200 bg-blue-50/20 rounded-lg px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all font-medium"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAdditionalPrintingQty(idx)}
+                          className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white transition-colors border border-rose-100 active:scale-95"
+                          title="Remove quantity"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="flex flex-col sm:col-span-2">
                 <label className="text-sm font-medium text-gray-700 mb-1">PDF / Image Upload (Max {MAX_JOB_ATTACHMENTS})</label>
@@ -1345,20 +1466,19 @@ export default function JobCardForm() {
 
 
           </div>          {/* Section 2: Type Of Work */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-purple-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Type Of Work
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               <div className="flex flex-col">
-                <label className="text-sm font-medium text-gray-700 mb-1">Item Name *</label>
+                <label className="text-sm font-medium text-gray-700 mb-1">Item Name</label>
                 <input
                   type="text"
                   name="jobName"
                   list="job-name-suggestions"
                   defaultValue={editData?.jobName}
-                  required
                   className="h-10 border border-gray-200 rounded-lg px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                   placeholder="Enter job/item name"
                 />
@@ -1399,7 +1519,7 @@ export default function JobCardForm() {
               </div>
             </div>
           </div>          {/* Section 3: Computer Details */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-emerald-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Computer Details
             </div>
@@ -1499,7 +1619,7 @@ export default function JobCardForm() {
               />
             </div>
           </div>          {/* Section 4: Plate Details */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-indigo-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Plate Details
             </div>
@@ -1615,9 +1735,20 @@ export default function JobCardForm() {
               </div>
             </div>
           </div>          {/* Section 5: Paper Details */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
-            <div className="absolute top-0 left-6 -translate-y-1/2 bg-sky-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
-              Paper details
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+            <div className="absolute top-0 left-6 -translate-y-1/2 bg-sky-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2">
+              <span>Paper details</span>
+            </div>
+            
+            <div className="absolute top-3 right-6">
+              <button
+                type="button"
+                onClick={handleAddPaper}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition-all shadow-xs"
+              >
+                <Plus size={14} className="text-sky-600" />
+                <span>+ Add Paper</span>
+              </button>
             </div>
 
             {/* Paper Type (Radio group) */}
@@ -1773,11 +1904,10 @@ export default function JobCardForm() {
                                   {(() => {
                                     const stockQty = (Number(stock.coverQuantity) > 0 ? Number(stock.coverQuantity) : Number(stock.quantity)) || 0;
                                     return (
-                                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                                        stockQty > 0
+                                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${stockQty > 0
                                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                           : 'bg-red-50 text-red-500 border border-red-200'
-                                      }`}>
+                                        }`}>
                                         {stockQty.toLocaleString()} Sheets
                                       </span>
                                     );
@@ -1811,11 +1941,10 @@ export default function JobCardForm() {
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-gray-500">Paper count</label>
                     {availableCoverStockQty !== null && (
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                        availableCoverStockQty <= 0 
-                          ? 'bg-red-50 text-red-600 border border-red-200' 
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${availableCoverStockQty <= 0
+                          ? 'bg-red-50 text-red-600 border border-red-200'
                           : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}>
+                        }`}>
                         Stock: {availableCoverStockQty.toLocaleString()}
                       </span>
                     )}
@@ -1838,11 +1967,10 @@ export default function JobCardForm() {
                         setCoverPaperCount(num);
                       }
                     }}
-                    className={`h-10 border rounded-lg px-4 focus:outline-none focus:ring-2 transition-all ${
-                      availableCoverStockQty !== null && Number(coverPaperCount) > availableCoverStockQty
+                    className={`h-10 border rounded-lg px-4 focus:outline-none focus:ring-2 transition-all ${availableCoverStockQty !== null && Number(coverPaperCount) > availableCoverStockQty
                         ? 'border-red-400 focus:ring-red-400'
                         : 'border-gray-200 focus:ring-sky-500'
-                    }`}
+                      }`}
                     placeholder="Enter paper count..."
                   />
                   {availableCoverStockQty !== null && (
@@ -1860,7 +1988,18 @@ export default function JobCardForm() {
                 </div>
 
                 <div className="flex flex-col">
-                  <label className="text-xs font-bold text-gray-500 mb-1">Paper Details</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-gray-500">Paper Details</label>
+                    <button
+                      type="button"
+                      onClick={handleAddPaper}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-2 py-0.5 rounded border border-sky-200 transition-colors"
+                      title="Add another paper line"
+                    >
+                      <Plus size={12} />
+                      <span>Add Paper</span>
+                    </button>
+                  </div>
                   <input
                     type="text"
                     name="coverPaperDetails"
@@ -1871,10 +2010,230 @@ export default function JobCardForm() {
                   />
                 </div>
               </div>
+
+              {/* Additional Paper Rows */}
+              {additionalPapers.map((paperItem, idx) => {
+                const stockSearchKey = `paper_${idx}`;
+                const searchTerm = extraPaperSearchTerms[stockSearchKey] || '';
+                const isDropdownOpen = openDropdownPaperIdx === idx;
+                const activeExtraStock = paperStocks.find(s => s._id === paperItem.stockId) || null;
+                const extraStockQty = activeExtraStock
+                  ? ((Number(activeExtraStock.coverQuantity) > 0 ? Number(activeExtraStock.coverQuantity) : Number(activeExtraStock.quantity)) || 0)
+                  : null;
+
+                return (
+                  <div key={idx} className="mt-4 pt-4 border-t border-dashed border-gray-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 relative group">
+                    <div className="flex flex-col relative">
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-bold text-gray-500">Paper #{idx + 2} (From Stock)</label>
+                      </div>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setOpenDropdownPaperIdx(isDropdownOpen ? null : idx)}
+                          className={`w-full h-10 border rounded-lg px-4 bg-white flex items-center justify-between transition-all duration-200 ${isDropdownOpen ? 'ring-2 ring-sky-500 border-transparent' : 'border-gray-200 hover:border-gray-300'}`}
+                        >
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <Layers size={16} className={paperItem.paperName ? 'text-sky-500 shrink-0' : 'text-gray-400 shrink-0'} />
+                            <span className={`text-xs truncate block w-full ${paperItem.paperName ? 'text-gray-900 font-bold' : 'text-gray-400'}`}>
+                              {paperItem.paperLabel || paperItem.paperName || 'Choose Paper'}
+                            </span>
+                          </div>
+                          <ChevronDown size={18} className={`text-gray-400 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {isDropdownOpen && (
+                          <div className="absolute top-full left-0 min-w-full sm:min-w-95 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-50 py-2 max-h-64 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                            <div className="px-3 pb-2.5 mb-2 border-b border-gray-100 bg-white sticky top-0 z-20">
+                              <div className="relative mb-2">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-sky-500" size={14} />
+                                <input
+                                  type="text"
+                                  placeholder="🔍 Search paper name, party, GSM..."
+                                  value={searchTerm}
+                                  className="w-full bg-sky-50/50 border border-sky-300 rounded-lg py-2 pl-9 pr-3 text-xs font-semibold text-slate-800 placeholder-slate-400 shadow-xs focus:ring-2 focus:ring-sky-400/40 focus:border-sky-500 outline-none transition-all"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => setExtraPaperSearchTerms(prev => ({ ...prev, [stockSearchKey]: e.target.value }))}
+                                />
+                              </div>
+
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenDropdownPaperIdx(null);
+                                    setNewStockForm(prev => ({
+                                      ...prev,
+                                      partyName: partyName || prev.partyName
+                                    }));
+                                    setIsAddStockModalOpen(true);
+                                  }}
+                                  className="flex-1 px-2.5 py-1.5 text-left text-[11px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100/80 hover:bg-emerald-200/90 border border-emerald-300/80 rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5"
+                                >
+                                  <PlusCircle size={13} className="text-emerald-700" />
+                                  <span>+ Add New Stock</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleUpdateAdditionalPaper(idx, 'stockId', '');
+                                    handleUpdateAdditionalPaper(idx, 'paperName', 'Custom');
+                                    handleUpdateAdditionalPaper(idx, 'paperLabel', 'Custom');
+                                    setOpenDropdownPaperIdx(null);
+                                  }}
+                                  className={`flex-1 px-2.5 py-1.5 text-center text-[11px] font-black uppercase tracking-wider rounded-lg border transition-all shadow-xs ${paperItem.paperName === 'Custom' ? 'text-purple-700 bg-purple-100 border-purple-300' : 'text-slate-600 bg-slate-50 border-slate-200 hover:text-purple-700 hover:bg-purple-50 hover:border-purple-200'}`}
+                                >
+                                  + Use Custom
+                                </button>
+                              </div>
+                            </div>
+
+                            {filteredStocks.filter((s) => matchesCoverSearch(s, searchTerm)).length > 0 ? (
+                              filteredStocks
+                                .filter((s) => matchesCoverSearch(s, searchTerm))
+                                .map(stock => (
+                                  <button
+                                    key={stock._id}
+                                    type="button"
+                                    onClick={() => {
+                                      handleUpdateAdditionalPaper(idx, 'stockId', stock._id);
+                                      handleUpdateAdditionalPaper(idx, 'paperName', getCoverPaperLabel(stock));
+                                      handleUpdateAdditionalPaper(idx, 'paperLabel', formatCoverPaperOption(stock));
+                                      handleUpdateAdditionalPaper(idx, 'gsm', stock.coverGSM || stock.gsm || '');
+                                      if (stock.coverPaperSize) {
+                                        handleUpdateAdditionalPaper(idx, 'details', stock.coverPaperSize);
+                                      }
+                                      setOpenDropdownPaperIdx(null);
+                                    }}
+                                    className={`w-full px-4 py-2 text-left text-xs flex items-center justify-between hover:bg-sky-50 transition-colors ${paperItem.paperLabel === formatCoverPaperOption(stock) ? 'bg-sky-50/50 text-sky-700 font-bold' : 'text-gray-700'}`}
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <FileText size={14} className={paperItem.paperLabel === formatCoverPaperOption(stock) ? 'text-sky-500' : 'text-gray-300'} />
+                                      <span className="truncate">
+                                        {(stock.coverPartyName || stock.partyName) && <span className="font-bold mr-1">{(stock.coverPartyName || stock.partyName)} -</span>}
+                                        {getCoverPaperLabel(stock)}{' '}
+                                        <span className="text-[10px] text-gray-500">
+                                          ({stock.coverGSM || stock.gsm} GSM)
+                                        </span>
+                                        {stock.coverPaperSize && (
+                                          <span className="text-[10px] font-bold text-sky-600 ml-1">
+                                            · {stock.coverPaperSize}
+                                          </span>
+                                        )}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0 ml-2">
+                                      {(() => {
+                                        const sQty = (Number(stock.coverQuantity) > 0 ? Number(stock.coverQuantity) : Number(stock.quantity)) || 0;
+                                        return (
+                                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${sQty > 0
+                                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                              : 'bg-red-50 text-red-500 border border-red-200'
+                                            }`}>
+                                            {sQty.toLocaleString()} Sheets
+                                          </span>
+                                        );
+                                      })()}
+                                      {paperItem.paperLabel === formatCoverPaperOption(stock) && <div className="w-1.5 h-1.5 rounded-full bg-sky-500" />}
+                                    </div>
+                                  </button>
+                                ))
+                            ) : (
+                              <div className="px-4 py-2 text-xs text-gray-400 italic">No paper stocks found</div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col">
+                      <label className="text-xs font-bold text-gray-500 mb-1">Paper GSM</label>
+                      <input
+                        type="text"
+                        value={paperItem.gsm}
+                        onChange={(e) => handleUpdateAdditionalPaper(idx, 'gsm', e.target.value)}
+                        className="h-10 border border-gray-200 rounded-lg px-4 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                        placeholder="e.g. 350, 250"
+                      />
+                    </div>
+
+                    <div className="flex flex-col">
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-bold text-gray-500">Paper count</label>
+                        {extraStockQty !== null && (
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${extraStockQty <= 0
+                              ? 'bg-red-50 text-red-600 border border-red-200'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}>
+                            Stock: {extraStockQty.toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={paperItem.quantity === 0 ? '' : paperItem.quantity}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/[^0-9]/g, '');
+                          if (raw === '') {
+                            handleUpdateAdditionalPaper(idx, 'quantity', '');
+                            return;
+                          }
+                          const num = parseInt(raw, 10) || 0;
+                          if (extraStockQty !== null && num > extraStockQty) {
+                            handleUpdateAdditionalPaper(idx, 'quantity', extraStockQty);
+                          } else {
+                            handleUpdateAdditionalPaper(idx, 'quantity', num);
+                          }
+                        }}
+                        className={`h-10 border rounded-lg px-4 focus:outline-none focus:ring-2 transition-all ${extraStockQty !== null && Number(paperItem.quantity) > extraStockQty
+                            ? 'border-red-400 focus:ring-red-400'
+                            : 'border-gray-200 focus:ring-sky-500'
+                          }`}
+                        placeholder="Enter paper count..."
+                      />
+                      {extraStockQty !== null && (
+                        <div className="flex items-center justify-between mt-1 text-[11px] font-semibold">
+                          <span className="text-gray-400">Remaining:</span>
+                          <span className={
+                            (extraStockQty - (Number(paperItem.quantity) || 0)) <= 0
+                              ? 'text-red-500 font-bold'
+                              : 'text-sky-600 font-bold'
+                          }>
+                            {Math.max(0, extraStockQty - (Number(paperItem.quantity) || 0)).toLocaleString()} Sheets
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col">
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-bold text-gray-500">Paper Details</label>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAdditionalPaper(idx)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-2 py-0.5 rounded border border-red-200 transition-colors"
+                          title="Remove this paper row"
+                        >
+                          <Trash2 size={12} />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        value={paperItem.details}
+                        onChange={(e) => handleUpdateAdditionalPaper(idx, 'details', e.target.value)}
+                        className="h-10 border border-gray-200 rounded-lg px-4 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                        placeholder="e.g. Size, Type"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
           </div>          {/* Section 6: Finishing Details */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-amber-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Finishing Processes
             </div>
@@ -1896,7 +2255,7 @@ export default function JobCardForm() {
                     <option value="">Select Binding</option>
                     <option value="Center pin">Center pin</option>
                     <option value="Pin glu">Pin glu</option>
-                    <option value="Wire">Wire</option>
+                    <option value="viro">viro</option>
                     <option value="Spiral">Spiral</option>
                     <option value="Stics glu">Stics glu</option>
                     <option value="Folding">Folding</option>
@@ -2004,6 +2363,10 @@ export default function JobCardForm() {
                     <option value="GLOSS">GLOSS</option>
                     <option value="THERMAL MATT">THERMAL MATT</option>
                     <option value="THERMAL GLOSS">THERMAL GLOSS</option>
+                    <option value="THERMAL MATT + UV">THERMAL MATT + UV</option>
+                    <option value="MATT + UV">MATT + UV</option>
+                    <option value="THERMAL MATT">THERMAL MATT + UV</option>
+                    <option value="THERMAL MATT">MATT + UV</option>
                     <option value="VELVET">VELVET</option>
                   </select>
                 </div>
@@ -2023,7 +2386,7 @@ export default function JobCardForm() {
               </div>
             </div>
           </div>          {/* Section 7: Time Period */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-rose-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Time Period
             </div>
@@ -2045,7 +2408,7 @@ export default function JobCardForm() {
               </div>
             </div>
           </div>          {/* Section 8: Remarks */}
-<div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6 relative pt-10">
             <div className="absolute top-0 left-6 -translate-y-1/2 bg-teal-600 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-sm">
               Remarks
             </div>
@@ -2121,24 +2484,21 @@ export default function JobCardForm() {
                   return (
                     <div
                       key={idx}
-                      className={`flex flex-col sm:flex-row sm:items-center justify-between text-xs py-2 px-3 rounded-xl border transition-all gap-1.5 ${
-                        isLatest
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between text-xs py-2 px-3 rounded-xl border transition-all gap-1.5 ${isLatest
                           ? 'bg-amber-50/80 border-amber-300 text-amber-950 font-medium shadow-xs'
                           : 'bg-white border-gray-200/80 text-gray-700'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            isLatest ? 'bg-amber-500 ring-2 ring-amber-200' : 'bg-blue-400'
-                          }`}
+                          className={`w-2 h-2 rounded-full shrink-0 ${isLatest ? 'bg-amber-500 ring-2 ring-amber-200' : 'bg-blue-400'
+                            }`}
                         ></span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide ${
-                            isLatest
+                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide ${isLatest
                               ? 'bg-amber-100 text-amber-900 border border-amber-300'
                               : 'bg-blue-100 text-blue-800 border border-blue-200'
-                          }`}
+                            }`}
                         >
                           Edited #{idx + 1} {isLatest && '(Latest)'}
                         </span>
@@ -2216,7 +2576,7 @@ export default function JobCardForm() {
             </div>
             <div className="p-6 overflow-y-auto grow a4-page-container bg-gray-50">
               <div id="printable-inner" className="bg-white w-full shadow-none tax-invoice-print-page">
-<table className="tax-invoice job-card-print-table w-full border-collapse text-black" style={{ fontSize: '13px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
+                <table className="tax-invoice job-card-print-table w-full border-collapse text-black" style={{ fontSize: '14px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
                   <colgroup>
                     <col style={{ width: '8.33%' }} />
                     <col style={{ width: '8.33%' }} />
@@ -2254,6 +2614,12 @@ export default function JobCardForm() {
                               <span className="tax-field-label">GSTIN :</span> {SELLER.gstin}
                               <span className="ml-4 tax-field-label">PAN :</span> {SELLER.pan}
                             </p>
+                            <p className="job-card-header-party-name text-left mt-1 text-black font-black uppercase" style={{ margin: '4px 0 0 0', lineHeight: 1.3 }}>
+                              <span style={{ fontWeight: 900, color: '#000000', fontSize: '14px', textTransform: 'uppercase' }}>PARTY NAME : </span>
+                              <span className="party-name-value" style={{ fontWeight: 900, color: '#000000', fontSize: '16px', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                                <b>{previewData.partyName || '-'}</b>
+                              </span>
+                            </p>
                           </div>
                           <div className="flex flex-col items-end justify-between h-full pt-1 shrink-0">
                             <div className="job-card-doc-badge bg-blue-600 text-white px-5 py-1 rounded-md text-[13px] font-black uppercase tracking-widest">
@@ -2269,28 +2635,44 @@ export default function JobCardForm() {
                     </tr>
 
                     <tr>
-                      <td colSpan={6} className="tax-cell align-top p-0">
+                      <td colSpan={12} className="tax-cell align-top p-0">
                         <div className="tax-blue job-card-section-title text-center py-1 px-2">Job Details</div>
                         <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Job Number', previewData.jobNumber],
-                            ['Item Name', previewData.jobName || '-'],
-                            ['Item Size', previewData.pageSize || '-'],
-                            ['Color Detail', previewData.printingType || '-'],
-                            ['Printing Qty', previewData.printingQty || '-'],
-                          ]} />
-                        </div>
-                      </td>
-                      <td colSpan={6} className="tax-cell align-top p-0">
-                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Party Details</div>
-                        <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Party Name', previewData.partyName],
-                            ['Address', previewData.address || '-'],
-                            ['Contact', previewData.contactNo || '-'],
-                            ['E-MAIL', previewData.emailId || '-'],
-                            ['GST No.', previewData.gstNo || '-'],
-                          ]} />
+                          <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
+                            <colgroup>
+                              <col style={{ width: '18%' }} />
+                              <col style={{ width: '2%' }} />
+                              <col style={{ width: '30%' }} />
+                              <col style={{ width: '18%' }} />
+                              <col style={{ width: '2%' }} />
+                              <col style={{ width: '30%' }} />
+                            </colgroup>
+                            <tbody>
+                              <tr>
+                                <td className="align-top tax-field-label whitespace-nowrap p-0">Job Number</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value pr-2 p-0 font-bold">{previewData.jobNumber}</td>
+                                <td className="align-top tax-field-label whitespace-nowrap pl-2 p-0">Item Size</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value p-0 font-bold">{previewData.pageSize || '-'}</td>
+                              </tr>
+                              <tr>
+                                <td className="align-top tax-field-label whitespace-nowrap p-0">Item Name</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value pr-2 p-0 font-bold">{previewData.jobName || '-'}</td>
+                                <td className="align-top tax-field-label whitespace-nowrap pl-2 p-0">Color Detail</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value p-0 font-bold">{previewData.printingType || '-'}</td>
+                              </tr>
+                              <tr>
+                                <td className="align-top tax-field-label whitespace-nowrap p-0">Printing Qty</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td colSpan={4} className="align-top tax-field-value p-0 font-bold">
+                                  {formatPrintingQtyDisplay(previewData)}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
                         </div>
                       </td>
                     </tr>
@@ -2310,7 +2692,7 @@ export default function JobCardForm() {
                         </div>
                       </td>
                       <td colSpan={6} className="tax-cell align-top p-0">
-                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Press Details</div>
+                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Plate Details</div>
                         <div className="job-card-section-body p-1.5">
                           <TaxFieldsTable rows={[
                             ['Plate Type', previewData.plateType || 'New'],
@@ -2346,13 +2728,13 @@ export default function JobCardForm() {
                                       })}
                                     </div>
                                   );
-                                } catch(error) { console.error(error); }
+                                } catch (error) { console.error(error); }
                               }
                               return previewData.plateSize || '-';
                             })()],
-                            ...(previewData.plateType === 'Old' || previewData.plateType === 'Both' || previewData.plateType === 'Old Plate' 
-                                ? [['Plate Used', previewData.plateUseCount || '-']] 
-                                : []),
+                            ...(previewData.plateType === 'Old' || previewData.plateType === 'Both' || previewData.plateType === 'Old Plate'
+                              ? [['Plate Used', previewData.plateUseCount || '-']]
+                              : []),
                             ['Plate Qty', previewData.plateQty ?? 0],
                             ['Print Side', previewData.printSheet || 'Single Side'],
                           ]} />
@@ -2364,29 +2746,27 @@ export default function JobCardForm() {
                       <td colSpan={12} className="tax-cell align-top p-0">
                         <div className="tax-blue job-card-section-title text-center py-1 px-2">Paper &amp; Stock</div>
                         <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Paper Count / GSM', `${previewData.paper || 0} (${previewData.paperGSM || '-'})`],
-                            ['Paper Details', previewData.paper || '-'],
-                          ]} />
+                          <TaxFieldsTable rows={getPaperStockRows(previewData)} />
                         </div>
                       </td>
                     </tr>
 
 
 
-                    <tr className="avoid-break">
-                      <td colSpan={12} className="tax-cell align-top p-0">
-                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Finishing Processes</div>
-                        <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Binding', previewData.finishingBinding ? `${previewData.finishingBinding} (Qty: ${previewData.finishingBindingQty || '-'})` : '-'],
-                            ['Die Cutting', previewData.finishingDieCutting ? `${previewData.finishingDieCutting} (Qty: ${previewData.finishingDieCuttingQty || '-'})` : '-'],
-                            ['Drip Off/Aqua', previewData.finishingDripOff ? `${previewData.finishingDripOff} (Qty: ${previewData.finishingDripOffQty || '-'})` : '-'],
-                            ['Lamination', previewData.finishingLamination ? `${previewData.finishingLamination} (Qty: ${previewData.finishingLaminationQty || '-'})` : '-'],
-                          ]} />
-                        </div>
-                      </td>
-                    </tr>
+                    {(() => {
+                      const finishingRows = getFinishingProcessRows(previewData);
+                      if (!finishingRows.length) return null;
+                      return (
+                        <tr className="avoid-break">
+                          <td colSpan={12} className="tax-cell align-top p-0">
+                            <div className="tax-blue job-card-section-title text-center py-1 px-2">Finishing Processes</div>
+                            <div className="job-card-section-body p-1.5">
+                              <TaxFieldsTable rows={finishingRows} />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })()}
                     <tr className="avoid-break">
                       <td colSpan={12} className="tax-cell align-top p-0">
                         <div className="tax-blue job-card-section-title text-center py-1 px-2">Work Instructions</div>
@@ -2440,22 +2820,22 @@ export default function JobCardForm() {
                       <td colSpan={6} className="tax-cell align-bottom text-center" style={{ height: '72px' }}>
                         <div className="pt-10">
                           <div className="border-t border-black mx-8 pt-1">
-                            <span className="text-[10px] font-bold uppercase">Office Signature</span>
+                            <span className="text-[12px] font-bold uppercase">Office Signature</span>
                           </div>
                         </div>
                       </td>
                       <td colSpan={6} className="tax-cell align-bottom text-center" style={{ height: '72px' }}>
                         <div className="pt-10">
                           <div className="border-t border-black mx-8 pt-1">
-                            <span className="text-[10px] font-bold uppercase">Press Signature</span>
+                            <span className="text-[12px] font-bold uppercase">Press Signature</span>
                           </div>
                         </div>
                       </td>
                     </tr>
                   </tbody>
                 </table>
-</div>
-</div>
+              </div>
+            </div>
             <div className="p-4 border-t bg-white flex justify-end gap-3 no-print">
               <button
                 type="button"

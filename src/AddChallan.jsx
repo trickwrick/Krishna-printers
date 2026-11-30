@@ -868,7 +868,7 @@ const AddChallan = () => {
                                 </div>
                                 {(card.printingQty || card.jobQty) && (
                                   <span className="text-xs font-semibold text-emerald-600 shrink-0 ml-2">
-                                    Qty: {card.printingQty || card.jobQty}
+                                    Qty: {[card.printingQty || card.jobQty, ...(card.additionalPrintingQtys || [])].filter(Boolean).join(' + ')}
                                   </span>
                                 )}
                               </button>
@@ -904,7 +904,7 @@ const AddChallan = () => {
                                       </div>
                                       {(card.printingQty || card.jobQty) && (
                                         <span className="text-xs font-semibold text-emerald-600 shrink-0 ml-2">
-                                          Qty: {card.printingQty || card.jobQty}
+                                          Qty: {[card.printingQty || card.jobQty, ...(card.additionalPrintingQtys || [])].filter(Boolean).join(' + ')}
                                         </span>
                                       )}
                                     </button>
@@ -968,7 +968,7 @@ const AddChallan = () => {
                           <span className="ml-2 text-xs text-gray-500">[{card.partyName}]</span>
                         )}
                         {(card.printingQty || card.jobQty) && (
-                          <span className="ml-2 text-xs font-semibold text-emerald-600">Qty: {card.printingQty || card.jobQty}</span>
+                          <span className="ml-2 text-xs font-semibold text-emerald-600">Qty: {[card.printingQty || card.jobQty, ...(card.additionalPrintingQtys || [])].filter(Boolean).join(' + ')}</span>
                         )}
                       </span>
                     </label>

@@ -173,10 +173,20 @@ router.post('/usage', async (req, res) => {
   }
 });
 
-// GET /api/paper-stock - Get all stock items (newest / most recently updated first)
+// GET /api/paper-stock/deleted/all - Fetch all deleted Paper Stocks
+router.get('/deleted/all', async (req, res) => {
+  try {
+    const deletedItems = await PaperStock.find({ isDeleted: true }).sort({ deletedAt: -1, updatedAt: -1 });
+    res.json(deletedItems);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/paper-stock - Get all active stock items (newest / most recently updated first)
 router.get('/', async (req, res) => {
   try {
-    const stock = await PaperStock.find().sort({ updatedAt: -1, createdAt: -1, _id: -1 }).lean();
+    const stock = await PaperStock.find({ isDeleted: { $ne: true } }).sort({ updatedAt: -1, createdAt: -1, _id: -1 }).lean();
     
     // Quick check: if all stock docs have challanNo, return directly without DB roundtrips
     const missingChallan = stock.some((s) => !s.challanNo);
@@ -403,8 +413,37 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// DELETE /api/paper-stock/:id - Delete stock item and its statement transactions
+// PUT /api/paper-stock/:id/restore - Restore soft-deleted paper stock
+router.put('/:id/restore', async (req, res) => {
+  try {
+    const result = await PaperStock.findByIdAndUpdate(req.params.id, {
+      isDeleted: false,
+      deletedAt: null
+    }, { new: true });
+    if (!result) return res.status(404).json({ error: "Item not found" });
+    res.json({ message: "Paper stock restored successfully", item: result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/paper-stock/:id - Soft Delete stock item (moves to recycle bin)
 router.delete('/:id', async (req, res) => {
+  try {
+    const softDeleted = await PaperStock.findByIdAndUpdate(req.params.id, {
+      isDeleted: true,
+      deletedAt: new Date()
+    }, { new: true });
+    if (!softDeleted) return res.status(404).json({ error: "Item not found" });
+
+    res.json({ message: "Item moved to recycle bin successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/paper-stock/:id/permanent - Permanently delete stock item and its statement transactions
+router.delete('/:id/permanent', async (req, res) => {
   try {
     const deleted = await PaperStock.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ error: "Item not found" });
@@ -421,7 +460,7 @@ router.delete('/:id', async (req, res) => {
       ]
     });
 
-    res.json({ message: "Item and related transactions deleted successfully" });
+    res.json({ message: "Item and related transactions permanently deleted" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

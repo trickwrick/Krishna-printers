@@ -59,12 +59,49 @@ export const formatStateWithCode = (state, code) => {
   return stateText || codeText || '';
 };
 
-export const TaxFieldsTable = ({ rows }) => (
+export const formatPrintingQtyDisplay = (item) => {
+  if (!item) return '-';
+  const mainQty = (item.printingQty || '').trim();
+  const extraQtys = Array.isArray(item.additionalPrintingQtys)
+    ? item.additionalPrintingQtys.map((q) => String(q || '').trim()).filter(Boolean)
+    : [];
+
+  const allQtys = [mainQty, ...extraQtys].filter(Boolean);
+
+  if (!allQtys.length) {
+    return '-';
+  }
+
+  if (allQtys.length === 1) {
+    return (
+      <span className="font-bold text-gray-900 text-[14px] sm:text-[15px]">
+        {allQtys[0]}
+      </span>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1 w-full my-0.5">
+      {allQtys.map((qty, idx) => (
+        <div key={idx} className="flex items-start gap-1.5 leading-snug">
+          <span className="font-black text-gray-900 shrink-0 text-[14px] sm:text-[15px]" style={{ minWidth: '18px' }}>
+            {idx + 1}.
+          </span>
+          <span className="font-bold text-gray-900 text-[14px] sm:text-[15px] break-words">
+            {qty}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const TaxFieldsTable = ({ rows, labelStyle = null }) => (
   <table className="tax-fields-inner w-full">
     <tbody>
       {rows.map(([label, value], i) => (
         <tr key={i}>
-          <td className="align-top tax-field-label">{label}</td>
+          <td className="align-top tax-field-label" style={labelStyle || undefined}>{label}</td>
           <td className="align-top tax-field-colon">:</td>
           <td className="align-top tax-field-value">{value ?? ''}</td>
         </tr>
@@ -72,6 +109,99 @@ export const TaxFieldsTable = ({ rows }) => (
     </tbody>
   </table>
 );
+
+export const getPaperStockRows = (item) => {
+  if (!item) return [];
+  const lines = [];
+
+  // Check if coverPaperLines exists and has items
+  if (Array.isArray(item.coverPaperLines) && item.coverPaperLines.length > 0) {
+    item.coverPaperLines.forEach((line) => {
+      if (line && (line.paperName || line.quantity || line.gsm || line.paperDetails)) {
+        lines.push({
+          paperName: line.paperName || item.paper || '',
+          gsm: line.gsm || item.paperGSM || '',
+          quantity: line.quantity || item.coverPaperCount || 0,
+          paperDetails: line.paperDetails || item.coverPaperDetails || '',
+        });
+      }
+    });
+  }
+
+  // Fallback if no coverPaperLines or empty
+  if (lines.length === 0) {
+    const hasPaper = (item.paper && String(item.paper).trim() !== '' && String(item.paper).trim() !== '-') ||
+                    (item.paperGSM && String(item.paperGSM).trim() !== '') ||
+                    (item.coverPaperCount && Number(item.coverPaperCount) > 0) ||
+                    (item.coverPaperDetails && String(item.coverPaperDetails).trim() !== '' && String(item.coverPaperDetails).trim() !== '-');
+    if (hasPaper) {
+      lines.push({
+        paperName: item.paper || '',
+        gsm: item.paperGSM || '',
+        quantity: item.coverPaperCount || 0,
+        paperDetails: item.coverPaperDetails || item.paper || '',
+      });
+    }
+  }
+
+  if (lines.length === 0) {
+    return [
+      ['Paper Count / GSM', `${item.coverPaperCount || 0} (${item.paperGSM || '-'})`],
+      ['Paper Details', item.coverPaperDetails || item.paper || '-'],
+    ];
+  }
+
+  if (lines.length === 1) {
+    const line = lines[0];
+    const countGsm = `${line.quantity || 0} (${line.gsm || '-'})`;
+    const details = [line.paperName, line.paperDetails].filter(Boolean).join(' · ') || line.paperName || '-';
+    return [
+      ['Paper Count / GSM', countGsm],
+      ['Paper Details', details],
+    ];
+  }
+
+  // Multiple paper lines
+  const rows = [];
+  lines.forEach((line, idx) => {
+    const prefix = `Paper #${idx + 1}`;
+    const countGsm = `${line.quantity || 0} (${line.gsm || '-'})`;
+    const details = [line.paperName, line.paperDetails].filter(Boolean).join(' · ') || line.paperName || '-';
+    rows.push([`${prefix} (Count/GSM)`, countGsm]);
+    rows.push([`${prefix} Details`, details]);
+  });
+  return rows;
+};
+
+export const getFinishingProcessRows = (item) => {
+  if (!item) return [];
+  const isValidVal = (val) => {
+    if (!val) return false;
+    const str = String(val).trim();
+    return str !== '' && str !== '-' && str.toLowerCase() !== 'none' && !str.toLowerCase().startsWith('select ');
+  };
+  const formatQty = (qty) => {
+    if (!qty) return '';
+    const str = String(qty).trim();
+    if (!str || str === '-' || str === '0') return '';
+    return ` (Qty: ${str})`;
+  };
+
+  const rows = [];
+  if (isValidVal(item.finishingBinding)) {
+    rows.push(['Binding', `${String(item.finishingBinding).trim()}${formatQty(item.finishingBindingQty)}`]);
+  }
+  if (isValidVal(item.finishingDieCutting)) {
+    rows.push(['Die Cutting', `${String(item.finishingDieCutting).trim()}${formatQty(item.finishingDieCuttingQty)}`]);
+  }
+  if (isValidVal(item.finishingDripOff)) {
+    rows.push(['Drip Off/Aqua', `${String(item.finishingDripOff).trim()}${formatQty(item.finishingDripOffQty)}`]);
+  }
+  if (isValidVal(item.finishingLamination)) {
+    rows.push(['Lamination', `${String(item.finishingLamination).trim()}${formatQty(item.finishingLaminationQty)}`]);
+  }
+  return rows;
+};
 
 export const SellerGstinMsmeLines = () => (
   <>

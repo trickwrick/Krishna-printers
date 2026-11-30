@@ -5,7 +5,7 @@ import { getJobAttachments } from './utils/jobAttachments';
 import { printElement } from './utils/printDocument';
 import DeleteConfirmationModal from './components/DeleteConfirmationModal';
 import { syncPlateUsageFromCards } from './utils/plateUsage';
-import { SELLER, TaxFieldsTable, fmtTaxDate, CompanyBrandName } from './utils/taxDocumentPrint';
+import { SELLER, TaxFieldsTable, fmtTaxDate, CompanyBrandName, formatPrintingQtyDisplay, getFinishingProcessRows, getPaperStockRows } from './utils/taxDocumentPrint';
 import { API_BASE_URL } from './utils/apiBase';
 import { deleteLocalJobCard, mergeWithLocalJobCards, migrateLocalJobNumbers, updateLocalJobCardField } from './utils/localJobCards';
 import { hasPermission } from './utils/permissions';
@@ -94,10 +94,10 @@ const getLocalQCImages = (cardKey) => {
     const parsed = raw.startsWith('[') ? JSON.parse(raw) : [raw];
     return Array.isArray(parsed)
       ? parsed.map((item, idx) =>
-          typeof item === 'string'
-            ? { name: `Challan Proof ${idx + 1}`, dataUrl: item, uploadedBy: 'Local', localOnly: true }
-            : item
-        )
+        typeof item === 'string'
+          ? { name: `Challan Proof ${idx + 1}`, dataUrl: item, uploadedBy: 'Local', localOnly: true }
+          : item
+      )
       : [];
   } catch {
     return [];
@@ -280,14 +280,14 @@ export default function JobCardListing() {
       const data = response.ok ? await response.json() : [];
       const mergedData = mergeWithLocalJobCards(data);
       syncPlateUsageFromCards(mergedData);
-      
+
       // Sort job cards by numerical job number descending
       mergedData.sort((a, b) => {
         const numA = parseInt((a.jobNumber || '').replace(/[^0-9]/g, '') || '0', 10);
         const numB = parseInt((b.jobNumber || '').replace(/[^0-9]/g, '') || '0', 10);
         return numB - numA;
       });
-      
+
       setJobCards(mergedData);
 
       // ── Sync workflowProgress from server (workflowStep field) ──
@@ -521,7 +521,7 @@ export default function JobCardListing() {
       const data = getCardPaperUsage(card);
       const usedUnits = data.reduce((acc, curr) => acc + (Number(curr.qty) || 0), 0);
       const isPaperComplete = totalUnits > 0 && usedUnits >= totalUnits;
-      
+
       if (!isPaperComplete) {
         setPaperBlockAlert(true);
         return;
@@ -786,17 +786,17 @@ export default function JobCardListing() {
   const openPreview = (card) => {
     setSelectedCard(card);
     setIsModalOpen(true);
-    
+
     // Fetch attachments asynchronously so the preview is fast
     fetch(`${API_BASE_URL}/api/jobcard/${card._id}/attachments`)
       .then(r => r.json())
       .then(data => {
         setSelectedCard(prev => {
           if (!prev || prev._id !== card._id) return prev;
-          return { 
-            ...prev, 
-            jobAttachments: data.jobAttachments, 
-            jobAttachment: data.jobAttachment 
+          return {
+            ...prev,
+            jobAttachments: data.jobAttachments,
+            jobAttachment: data.jobAttachment
           };
         });
       })
@@ -851,11 +851,10 @@ export default function JobCardListing() {
             <button
               type="button"
               onClick={() => setStatusFilter('all')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                statusFilter === 'all'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${statusFilter === 'all'
                   ? 'bg-white text-gray-900 shadow-sm'
                   : 'text-gray-600 hover:text-gray-900 hover:bg-white/50'
-              }`}
+                }`}
             >
               <span>All</span>
               <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${statusFilter === 'all' ? 'bg-gray-200 text-gray-800' : 'bg-gray-200/70 text-gray-600'}`}>
@@ -865,11 +864,10 @@ export default function JobCardListing() {
             <button
               type="button"
               onClick={() => setStatusFilter('pending')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                statusFilter === 'pending'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${statusFilter === 'pending'
                   ? 'bg-amber-500 text-white shadow-sm'
                   : 'text-amber-700 hover:bg-white/50'
-              }`}
+                }`}
             >
               <Clock size={12} />
               <span>Pending</span>
@@ -880,11 +878,10 @@ export default function JobCardListing() {
             <button
               type="button"
               onClick={() => setStatusFilter('processing')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                statusFilter === 'processing'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${statusFilter === 'processing'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-blue-700 hover:bg-white/50'
-              }`}
+                }`}
             >
               <PlayCircle size={12} />
               <span>Processing</span>
@@ -895,11 +892,10 @@ export default function JobCardListing() {
             <button
               type="button"
               onClick={() => setStatusFilter('completed')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                statusFilter === 'completed'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${statusFilter === 'completed'
                   ? 'bg-emerald-600 text-white shadow-sm'
                   : 'text-emerald-700 hover:bg-white/50'
-              }`}
+                }`}
             >
               <CheckCircle2 size={12} />
               <span>Completed</span>
@@ -1050,22 +1046,22 @@ export default function JobCardListing() {
                   const rowBg = isLastEdited
                     ? 'bg-blue-100/90 text-blue-950 font-medium border-y-2 border-y-blue-500 border-l-4 border-l-blue-600 shadow-sm'
                     : isCompleted
-                    ? 'bg-emerald-50/90 text-emerald-950 font-medium border-l-4 border-l-emerald-500'
-                    : isProcessing
-                    ? 'bg-blue-50/50 text-gray-900 border-l-4 border-l-blue-500'
-                    : (index % 2 === 0 ? 'bg-white border-l-4 border-l-transparent' : 'bg-gray-50/40 border-l-4 border-l-transparent');
+                      ? 'bg-emerald-50/90 text-emerald-950 font-medium border-l-4 border-l-emerald-500'
+                      : isProcessing
+                        ? 'bg-blue-50/50 text-gray-900 border-l-4 border-l-blue-500'
+                        : (index % 2 === 0 ? 'bg-white border-l-4 border-l-transparent' : 'bg-gray-50/40 border-l-4 border-l-transparent');
 
                   const rowHoverBg = isLastEdited
                     ? 'hover:bg-blue-200/80'
                     : isCompleted
-                    ? 'hover:bg-emerald-100/90'
-                    : isProcessing
-                    ? 'hover:bg-blue-100/60'
-                    : (index % 2 === 0 ? 'hover:bg-gray-50' : 'hover:bg-gray-100/70');
+                      ? 'hover:bg-emerald-100/90'
+                      : isProcessing
+                        ? 'hover:bg-blue-100/60'
+                        : (index % 2 === 0 ? 'hover:bg-gray-50' : 'hover:bg-gray-100/70');
 
                   return (
                     <React.Fragment key={cardKey || index}>
-                      <tr 
+                      <tr
                         id={`jobcard-row-${card._id || card.jobNumber}`}
                         className={`border-b border-gray-100 transition-colors duration-150 ${rowBg} ${rowHoverBg}`}
                       >
@@ -1196,17 +1192,17 @@ export default function JobCardListing() {
                         </td>
                       </tr>
                       {isExpanded && (
-                      <tr className={`border-b border-gray-100 ${rowBg}`}>
-                        <td colSpan="20" className="p-0 border-0">
-                          <div className="px-12 pb-4 pt-1 flex items-center gap-4">
-                            <div className="flex-1 min-w-155">
-                              <div className="relative grid grid-cols-4 gap-4">
-                                <div className="absolute left-[12%] right-[12%] top-4 h-px bg-gray-200" />
-                                
+                        <tr className={`border-b border-gray-100 ${rowBg}`}>
+                          <td colSpan="20" className="p-0 border-0">
+                            <div className="px-12 pb-4 pt-1 flex items-center gap-4">
+                              <div className="flex-1 min-w-155">
+                                <div className="relative grid grid-cols-4 gap-4">
+                                  <div className="absolute left-[12%] right-[12%] top-4 h-px bg-gray-200" />
+
                                   {/* New Icon between Step 2 (Printing) and Step 3 (Binding) */}
                                   <div className="absolute left-[50%] top-4 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
                                     <div className="bg-white rounded-full p-1 border border-gray-200 shadow-sm flex items-center gap-1">
-                                      <button 
+                                      <button
                                         onClick={() => setPaperUsageModalCard(card)}
                                         className="p-1 hover:bg-gray-100 rounded-full transition-colors text-blue-500 hover:text-blue-700 relative"
                                         title="Paper Usage Status"
@@ -1220,7 +1216,7 @@ export default function JobCardListing() {
                                       const usedUnits = data.reduce((acc, curr) => acc + (Number(curr.qty) || 0), 0);
                                       return totalUnits > 0 && usedUnits >= totalUnits;
                                     })() ? (
-                                      <span 
+                                      <span
                                         onClick={() => setPaperUsageModalCard(card)}
                                         className="text-[8px] font-bold text-emerald-600 mt-1 uppercase tracking-wide bg-emerald-50 px-1 border border-emerald-200 rounded cursor-pointer"
                                       >
@@ -1256,9 +1252,9 @@ export default function JobCardListing() {
                                         const count = getCardQCImageCount(card);
                                         if (count <= 0) return null;
                                         return (
-                                          <button 
+                                          <button
                                             onClick={() => handleViewImage(card)}
-                                            className="p-1 hover:bg-gray-100 rounded-full transition-colors text-emerald-600 hover:text-emerald-700 relative" 
+                                            className="p-1 hover:bg-gray-100 rounded-full transition-colors text-emerald-600 hover:text-emerald-700 relative"
                                             title="View Challan Proof Images"
                                           >
                                             <ImageIcon size={14} />
@@ -1281,55 +1277,53 @@ export default function JobCardListing() {
                                     )}
                                   </div>
 
-                                {(() => {
-                                  const historyStr = localStorage.getItem('krishnaJobWorkflowHistory');
-                                  let cardHistory = [];
-                                  try {
-                                    if (historyStr) cardHistory = JSON.parse(historyStr)[cardKey] || [];
-                                  } catch(error) { console.error(error); }
+                                  {(() => {
+                                    const historyStr = localStorage.getItem('krishnaJobWorkflowHistory');
+                                    let cardHistory = [];
+                                    try {
+                                      if (historyStr) cardHistory = JSON.parse(historyStr)[cardKey] || [];
+                                    } catch (error) { console.error(error); }
 
-                                  return WORKFLOW_STEPS.map((step, stepIndex) => {
-                                    const stepNo = stepIndex + 1;
-                                    const done = doneSteps >= stepNo;
-                                    const active = doneSteps + 1 === stepNo;
-                                    const current = doneSteps;
+                                    return WORKFLOW_STEPS.map((step, stepIndex) => {
+                                      const stepNo = stepIndex + 1;
+                                      const done = doneSteps >= stepNo;
+                                      const active = doneSteps + 1 === stepNo;
+                                      const current = doneSteps;
 
-                                    let completedBy = null;
-                                    if (done) {
-                                      const lastCompletion = cardHistory.slice().reverse().find(h => h.stepNo === stepNo && h.action === 'Completed');
-                                      if (lastCompletion && lastCompletion.user) {
-                                        completedBy = lastCompletion.user;
-                                      } else if (stepNo === doneSteps && card.workflowStepUpdatedBy) {
-                                        completedBy = card.workflowStepUpdatedBy;
+                                      let completedBy = null;
+                                      if (done) {
+                                        const lastCompletion = cardHistory.slice().reverse().find(h => h.stepNo === stepNo && h.action === 'Completed');
+                                        if (lastCompletion && lastCompletion.user) {
+                                          completedBy = lastCompletion.user;
+                                        } else if (stepNo === doneSteps && card.workflowStepUpdatedBy) {
+                                          completedBy = card.workflowStepUpdatedBy;
+                                        }
                                       }
-                                    }
 
-                                    return (
-                                      <div key={step.title} className="relative z-10 text-center flex flex-col items-center">
-                                        <div 
-                                          onClick={() => promptStepClick(cardKey, stepNo)}
-                                          className={`mx-auto w-8 h-8 rounded-full border-4 flex items-center justify-center text-[11px] font-black shadow-sm cursor-pointer hover:scale-110 transition-transform ${
-                                            done ? 'bg-emerald-500 border-emerald-100 text-white' : active ? 'bg-blue-600 border-blue-100 text-white' : 'bg-gray-100 border-white text-gray-500 hover:border-gray-200'
-                                          }`}
-                                          title={`Mark Step ${stepNo} as ${current === stepNo ? 'pending' : 'done'}`}
-                                        >
-                                          {done ? <Check size={14} strokeWidth={4} /> : stepNo}
-                                        </div>
-                                        <p className="mt-2 text-[11px] font-black text-gray-900">{step.title}</p>
-                                        <p className="mt-0.5 text-[9px] text-gray-400">{step.desc}</p>
-                                        {done && completedBy && (
-                                          <span 
-                                            className="mt-1 inline-flex rounded-full px-2 py-0.5 text-[8px] font-black uppercase bg-blue-50 text-blue-700"
-                                            title={`Completed by ${completedBy}`}
+                                      return (
+                                        <div key={step.title} className="relative z-10 text-center flex flex-col items-center">
+                                          <div
+                                            onClick={() => promptStepClick(cardKey, stepNo)}
+                                            className={`mx-auto w-8 h-8 rounded-full border-4 flex items-center justify-center text-[11px] font-black shadow-sm cursor-pointer hover:scale-110 transition-transform ${done ? 'bg-emerald-500 border-emerald-100 text-white' : active ? 'bg-blue-600 border-blue-100 text-white' : 'bg-gray-100 border-white text-gray-500 hover:border-gray-200'
+                                              }`}
+                                            title={`Mark Step ${stepNo} as ${current === stepNo ? 'pending' : 'done'}`}
                                           >
-                                            {completedBy}
-                                          </span>
-                                        )}
+                                            {done ? <Check size={14} strokeWidth={4} /> : stepNo}
+                                          </div>
+                                          <p className="mt-2 text-[11px] font-black text-gray-900">{step.title}</p>
+                                          <p className="mt-0.5 text-[9px] text-gray-400">{step.desc}</p>
+                                          {done && completedBy && (
+                                            <span
+                                              className="mt-1 inline-flex rounded-full px-2 py-0.5 text-[8px] font-black uppercase bg-blue-50 text-blue-700"
+                                              title={`Completed by ${completedBy}`}
+                                            >
+                                              {completedBy}
+                                            </span>
+                                          )}
                                           <button
                                             onClick={() => promptStepClick(cardKey, stepNo)}
-                                            className={`mt-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase transition-colors flex items-center justify-center gap-1 border ${
-                                              done ? 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100' : active ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
-                                            }`}
+                                            className={`mt-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase transition-colors flex items-center justify-center gap-1 border ${done ? 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100' : active ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
+                                              }`}
                                           >
                                             {done ? 'Undo' : 'Mark Done'}
                                           </button>
@@ -1337,18 +1331,18 @@ export default function JobCardListing() {
                                       );
                                     });
                                   })()}
+                                </div>
                               </div>
+                              {timeLeft && (
+                                <div className={`w-24 rounded-xl border p-3 text-center shrink-0 ${timeLeft.overdue ? 'bg-red-50 border-red-100 text-red-600' : 'bg-rose-50 border-rose-100 text-rose-600'}`}>
+                                  <p className="text-[9px] font-black uppercase">Time Left</p>
+                                  <p className="text-2xl font-black leading-none mt-1">{timeLeft.days}</p>
+                                  <p className="text-[10px] font-bold mt-0.5">days</p>
+                                </div>
+                              )}
                             </div>
-                            {timeLeft && (
-                              <div className={`w-24 rounded-xl border p-3 text-center shrink-0 ${timeLeft.overdue ? 'bg-red-50 border-red-100 text-red-600' : 'bg-rose-50 border-rose-100 text-rose-600'}`}>
-                                <p className="text-[9px] font-black uppercase">Time Left</p>
-                                <p className="text-2xl font-black leading-none mt-1">{timeLeft.days}</p>
-                                <p className="text-[10px] font-bold mt-0.5">days</p>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                          </td>
+                        </tr>
                       )}
                     </React.Fragment>
                   );
@@ -1386,7 +1380,7 @@ export default function JobCardListing() {
                 id="printable-inner"
                 className="bg-white w-full shadow-none tax-invoice-print-page"
               >
-                <table className="tax-invoice job-card-print-table w-full border-collapse text-black" style={{ fontSize: '11px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
+                <table className="tax-invoice job-card-print-table w-full border-collapse text-black" style={{ fontSize: '14px', fontFamily: 'Arial, Helvetica, sans-serif' }}>
                   <colgroup>
                     <col style={{ width: '8.33%' }} />
                     <col style={{ width: '8.33%' }} />
@@ -1424,14 +1418,20 @@ export default function JobCardListing() {
                               <span className="tax-field-label">GSTIN :</span> {SELLER.gstin}
                               <span className="ml-4 tax-field-label">PAN :</span> {SELLER.pan}
                             </p>
+                            <p className="job-card-header-party-name text-left mt-1 text-black font-black uppercase" style={{ margin: '4px 0 0 0', lineHeight: 1.3 }}>
+                              <span style={{ fontWeight: 900, color: '#000000', fontSize: '14px', textTransform: 'uppercase' }}>PARTY NAME : </span>
+                              <span className="party-name-value" style={{ fontWeight: 900, color: '#000000', fontSize: '16px', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                                <b>{selectedCard.partyName || '-'}</b>
+                              </span>
+                            </p>
                           </div>
                           <div className="flex flex-col items-end justify-between h-full pt-1 shrink-0">
-                            <div className="job-card-doc-badge bg-blue-600 text-white px-5 py-1 rounded-md text-[11px] font-black uppercase tracking-widest">
+                            <div className="job-card-doc-badge bg-blue-600 text-white px-5 py-1 rounded-md text-[13px] font-black uppercase tracking-widest">
                               JOB CARD
                             </div>
                             <div className="mt-3 bg-white border border-gray-300 rounded px-2.5 py-1 text-right shadow-xs">
                               <span className="text-[10px] font-bold text-gray-700 mr-1.5 uppercase tracking-wider">Job Date:</span>
-                              <span className="text-[11px] font-black text-black">{fmtTaxDate(selectedCard.jobDate)}</span>
+                              <span className="text-[12px] font-black text-black">{fmtTaxDate(selectedCard.jobDate)}</span>
                             </div>
                           </div>
                         </div>
@@ -1439,28 +1439,44 @@ export default function JobCardListing() {
                     </tr>
 
                     <tr>
-                      <td colSpan={6} className="tax-cell align-top p-0">
+                      <td colSpan={12} className="tax-cell align-top p-0">
                         <div className="tax-blue job-card-section-title text-center py-1 px-2">Job Details</div>
                         <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Job Number', selectedCard.jobNumber],
-                            ['Item Name', selectedCard.jobName || '-'],
-                            ['Item Size', selectedCard.pageSize || '-'],
-                            ['Color Detail', selectedCard.printingType || '-'],
-                            ['Printing Qty', selectedCard.printingQty || '-'],
-                          ]} />
-                        </div>
-                      </td>
-                      <td colSpan={6} className="tax-cell align-top p-0">
-                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Party Details</div>
-                        <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Party Name', selectedCard.partyName],
-                            ['Address', selectedCard.address || '-'],
-                            ['Contact', selectedCard.contactNo || '-'],
-                            ['E-MAIL', selectedCard.emailId || '-'],
-                            ['GST No.', selectedCard.gstNo || '-'],
-                          ]} />
+                          <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
+                            <colgroup>
+                              <col style={{ width: '18%' }} />
+                              <col style={{ width: '2%' }} />
+                              <col style={{ width: '30%' }} />
+                              <col style={{ width: '18%' }} />
+                              <col style={{ width: '2%' }} />
+                              <col style={{ width: '30%' }} />
+                            </colgroup>
+                            <tbody>
+                              <tr>
+                                <td className="align-top tax-field-label whitespace-nowrap p-0">Job Number</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value pr-2 p-0 font-bold">{selectedCard.jobNumber}</td>
+                                <td className="align-top tax-field-label whitespace-nowrap pl-2 p-0">Item Size</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value p-0 font-bold">{selectedCard.pageSize || '-'}</td>
+                              </tr>
+                              <tr>
+                                <td className="align-top tax-field-label whitespace-nowrap p-0">Item Name</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value pr-2 p-0 font-bold">{selectedCard.jobName || '-'}</td>
+                                <td className="align-top tax-field-label whitespace-nowrap pl-2 p-0">Color Detail</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td className="align-top tax-field-value p-0 font-bold">{selectedCard.printingType || '-'}</td>
+                              </tr>
+                              <tr>
+                                <td className="align-top tax-field-label whitespace-nowrap p-0">Printing Qty</td>
+                                <td className="align-top tax-field-colon text-center p-0">:</td>
+                                <td colSpan={4} className="align-top tax-field-value p-0 font-bold">
+                                  {formatPrintingQtyDisplay(selectedCard)}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
                         </div>
                       </td>
                     </tr>
@@ -1480,7 +1496,7 @@ export default function JobCardListing() {
                         </div>
                       </td>
                       <td colSpan={6} className="tax-cell align-top p-0">
-                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Press Details</div>
+                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Plate Details</div>
                         <div className="job-card-section-body p-1.5">
                           <TaxFieldsTable rows={[
                             ['Plate Type', selectedCard.plateType || 'New'],
@@ -1516,13 +1532,13 @@ export default function JobCardListing() {
                                       })}
                                     </div>
                                   );
-                                } catch(error) { console.error(error); }
+                                } catch (error) { console.error(error); }
                               }
                               return selectedCard.plateSize || '-';
                             })()],
-                            ...(selectedCard.plateType === 'Old' || selectedCard.plateType === 'Both' || selectedCard.plateType === 'Old Plate' 
-                                ? [['Plate Used', selectedCard.plateUseCount || '-']] 
-                                : []),
+                            ...(selectedCard.plateType === 'Old' || selectedCard.plateType === 'Both' || selectedCard.plateType === 'Old Plate'
+                              ? [['Plate Used', selectedCard.plateUseCount || '-']]
+                              : []),
                             ['Plate Qty', selectedCard.plateQty ?? 0],
                             ['Print Side', selectedCard.printSheet || 'Single Side'],
                           ]} />
@@ -1534,34 +1550,30 @@ export default function JobCardListing() {
                       <td colSpan={12} className="tax-cell align-top p-0">
                         <div className="tax-blue job-card-section-title text-center py-1 px-2">Paper &amp; Stock</div>
                         <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Paper Count / GSM', `${selectedCard.coverPaperCount || 0} (${selectedCard.paperGSM || '-'})`],
-                            ['Paper Details', selectedCard.coverPaperDetails || '-'],
-                          ]} />
+                          <TaxFieldsTable rows={getPaperStockRows(selectedCard)} />
                         </div>
                       </td>
                     </tr>
 
-
-
-                    <tr className="avoid-break">
-                      <td colSpan={12} className="tax-cell align-top p-0">
-                        <div className="tax-blue job-card-section-title text-center py-1 px-2">Finishing Processes</div>
-                        <div className="job-card-section-body p-1.5">
-                          <TaxFieldsTable rows={[
-                            ['Binding', selectedCard.finishingBinding ? `${selectedCard.finishingBinding} (Qty: ${selectedCard.finishingBindingQty || '-'})` : '-'],
-                            ['Die Cutting', selectedCard.finishingDieCutting ? `${selectedCard.finishingDieCutting} (Qty: ${selectedCard.finishingDieCuttingQty || '-'})` : '-'],
-                            ['Drip Off/Aqua', selectedCard.finishingDripOff ? `${selectedCard.finishingDripOff} (Qty: ${selectedCard.finishingDripOffQty || '-'})` : '-'],
-                            ['Lamination', selectedCard.finishingLamination ? `${selectedCard.finishingLamination} (Qty: ${selectedCard.finishingLaminationQty || '-'})` : '-'],
-                          ]} />
-                        </div>
-                      </td>
-                    </tr>
+                    {(() => {
+                      const finishingRows = getFinishingProcessRows(selectedCard);
+                      if (!finishingRows.length) return null;
+                      return (
+                        <tr className="avoid-break">
+                          <td colSpan={12} className="tax-cell align-top p-0">
+                            <div className="tax-blue job-card-section-title text-center py-1 px-2">Finishing Processes</div>
+                            <div className="job-card-section-body p-1.5">
+                              <TaxFieldsTable rows={finishingRows} />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })()}
                     <tr className="avoid-break">
                       <td colSpan={12} className="tax-cell align-top p-0">
                         <div className="tax-blue job-card-section-title text-center py-1 px-2">Work Instructions</div>
                         <div className="job-card-section-body job-card-work-instructions p-1.5" style={{ minHeight: '30px' }}>
-                          <p className="job-card-work-instructions-text leading-relaxed m-0 text-[11px]">
+                          <p className="job-card-work-instructions-text leading-relaxed m-0 text-[13px]">
                             {selectedCard.notes?.trim()
                               ? selectedCard.notes
                               : 'Handle with care. Ensure high quality print and accurate alignment.'}
@@ -1607,14 +1619,14 @@ export default function JobCardListing() {
                       <td colSpan={6} className="tax-cell align-bottom text-center" style={{ height: '72px' }}>
                         <div className="pt-10">
                           <div className="border-t border-black mx-8 pt-1">
-                            <span className="text-[10px] font-bold uppercase">Office Signature</span>
+                            <span className="text-[12px] font-bold uppercase">Office Signature</span>
                           </div>
                         </div>
                       </td>
                       <td colSpan={6} className="tax-cell align-bottom text-center" style={{ height: '72px' }}>
                         <div className="pt-10">
                           <div className="border-t border-black mx-8 pt-1">
-                            <span className="text-[10px] font-bold uppercase">Press Signature</span>
+                            <span className="text-[12px] font-bold uppercase">Press Signature</span>
                           </div>
                         </div>
                       </td>
@@ -1743,7 +1755,7 @@ export default function JobCardListing() {
                 <X size={18} />
               </button>
             </div>
-            
+
             <div className="p-4 overflow-y-auto grow">
               {(() => {
                 const totalUnits = getPaperTotalUnits(paperUsageModalCard);
@@ -1770,7 +1782,7 @@ export default function JobCardListing() {
                     </div>
 
                     <div className="mb-6 flex gap-2">
-                      <input 
+                      <input
                         type="number"
                         placeholder="Qty Used..."
                         value={paperUsageInput}
@@ -1778,7 +1790,7 @@ export default function JobCardListing() {
                         disabled={isComplete}
                         className={`flex-1 px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm ${isComplete ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                       />
-                      <button 
+                      <button
                         onClick={handleAddPaperUsage}
                         disabled={isComplete}
                         className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shrink-0 ${isComplete ? 'bg-gray-400 cursor-not-allowed text-white shadow-none opacity-60' : 'bg-blue-600 hover:bg-blue-700 text-white hover:scale-105 active:scale-95 shadow-md shadow-blue-100'}`}

@@ -7,6 +7,7 @@ export const MODULES = [
   { key: 'statements', label: 'Statements' },
   { key: 'estimates', label: 'Estimates' },
   { key: 'itemList', label: 'Item List' },
+  { key: 'recycleBin', label: 'Recycle Bin' },
   { key: 'settings', label: 'Settings' },
   { key: 'staffTeam', label: 'Staff & Team' },
 ];

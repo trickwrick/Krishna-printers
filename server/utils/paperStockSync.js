@@ -4,7 +4,7 @@ import { logPaperStockTransaction } from './paperStockTransactions.js';
 // Helper to find a paper stock document
 export const findPaperStock = async (stockId, paperName, gsm, paperSource = null, partyName = null) => {
   if (stockId) {
-    const stock = await PaperStock.findById(stockId);
+    const stock = await PaperStock.findOne({ _id: stockId, isDeleted: { $ne: true } });
     if (stock) return stock;
   }
   if (!paperName) return null;
@@ -13,6 +13,7 @@ export const findPaperStock = async (stockId, paperName, gsm, paperSource = null
   const regex = new RegExp(`^${escapedName}$`, 'i');
   
   const query = {
+    isDeleted: { $ne: true },
     $or: [
       { name: regex },
       { coverName: regex },

@@ -760,6 +760,12 @@ tr.tax-terms-bank-section {
   text-align: left !important;
 }
 
+.job-card-header-party-name,
+.job-card-header-party-name * {
+  font-weight: 900 !important;
+  color: #000000 !important;
+}
+
 .tax-invoice .job-card-work-instructions {
   min-height: 3.5rem;
 }
