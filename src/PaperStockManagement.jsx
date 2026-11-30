@@ -48,6 +48,8 @@ const PaperStockManagement = () => {
   const [activeTab, setActiveTab] = useState('Company paper');
   const [searchQuery, setSearchQuery] = useState('');
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [quickAddMessage, setQuickAddMessage] = useState({ type: '', text: '' });
+  const [isQuickSubmitting, setIsQuickSubmitting] = useState(false);
 
   const gsmGuide = [
     { type: 'Visiting Card', gsm: '300–350 GSM', paper: 'Art Card', icon: '📇' },
@@ -165,45 +167,63 @@ const PaperStockManagement = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(submissionData)
       });
-      const data = await res.json();
+      
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        console.warn("Could not parse JSON response:", jsonErr);
+      }
 
       if (res.ok) {
-        rememberPaperSizes(data._id, formData.coverPaperSize, formData.innerPaperSize);
-        setMessage({ type: 'success', text: editingId ? 'Stock updated!' : 'Paper added to stock!' });
-        setFormData({ 
-          coverPartyName: '',
-          coverName: '',
-          coverSupplier: '',
-          innerPartyName: '',
-          innerName: '',
-          innerSupplier: '',
-          gsm: '', 
-          quantity: '', 
-          coverGSM: '', 
-          coverQuantity: '',
-          coverPaperSize: '',
-          innerGSM: '', 
-          innerQuantity: '',
-          innerPaperSize: '',
-          description: '', 
-          challanNo: '',
-          lowStockThreshold: 100, 
-          paperSource: 'Company paper' 
-        });
-        setIsAdding(false);
-        setEditingId(null);
-        setCurrentStock({ cover: 0, inner: 0 });
-        fetchStock();
+        try {
+          rememberPaperSizes(data?._id, formData.coverPaperSize, formData.innerPaperSize);
+        } catch (storageErr) {
+          console.warn("Could not cache paper size:", storageErr);
+        }
+
+        const successText = editingId ? 'Stock Updated Successfully!' : 'Stock Saved Successfully!';
+        setMessage({ type: 'success', text: successText });
+
+        // Show success message below button, then navigate back after 1.3 seconds
+        setTimeout(async () => {
+          setIsAdding(false);
+          setEditingId(null);
+          setCurrentStock({ cover: 0, inner: 0 });
+          setFormData({ 
+            coverPartyName: '',
+            coverName: '',
+            coverSupplier: '',
+            innerPartyName: '',
+            innerName: '',
+            innerSupplier: '',
+            gsm: '', 
+            quantity: '', 
+            coverGSM: '', 
+            coverQuantity: '',
+            coverPaperSize: '',
+            innerGSM: '', 
+            innerQuantity: '',
+            innerPaperSize: '',
+            description: '', 
+            challanNo: '',
+            lowStockThreshold: 100, 
+            paperSource: 'Company paper' 
+          });
+          await fetchStock();
+          setTimeout(() => setMessage({ type: '', text: '' }), 2000);
+        }, 1300);
       } else {
-        setMessage({ type: 'error', text: data.error || 'Something went wrong' });
+        setMessage({ type: 'error', text: data?.error || `Error (${res.status}): Failed to save stock.` });
+        setTimeout(() => setMessage({ type: '', text: '' }), 4000);
       }
     } catch (err) {
-      setMessage({ type: 'error', text: 'Server error' });
+      console.error("Stock save error:", err);
+      setMessage({ type: 'error', text: err?.message || 'Server error. Please check your network connection.' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 4000);
     } finally {
       setIsSubmitting(false);
     }
-
-    setTimeout(() => setMessage({ type: '', text: '' }), 3000);
   };
 
   
@@ -290,12 +310,15 @@ const PaperStockManagement = () => {
 
   const handleQuickAddSubmit = async (e) => {
     e.preventDefault();
-    if (!addingStockToItem) return;
+    if (!addingStockToItem || isQuickSubmitting) return;
     
     if (!addStockForm.quantity) {
-      alert('Please enter quantity to add');
+      setQuickAddMessage({ type: 'error', text: 'Please enter quantity to add' });
       return;
     }
+
+    setIsQuickSubmitting(true);
+    setQuickAddMessage({ type: '', text: '' });
 
     try {
       const addedQty = Number(addStockForm.quantity) || 0;
@@ -318,14 +341,20 @@ const PaperStockManagement = () => {
         }),
       });
       if (res.ok) {
-        setAddingStockToItem(null);
-        fetchStock();
+        setQuickAddMessage({ type: 'success', text: 'Stock Saved Successfully!' });
+        setTimeout(() => {
+          setAddingStockToItem(null);
+          setQuickAddMessage({ type: '', text: '' });
+          fetchStock();
+        }, 1200);
       } else {
         const data = await res.json();
-        alert(data.error || 'Failed to add stock');
+        setQuickAddMessage({ type: 'error', text: data.error || 'Failed to add stock' });
       }
     } catch (err) {
-      alert('Error adding stock: ' + err.message);
+      setQuickAddMessage({ type: 'error', text: 'Error adding stock: ' + err.message });
+    } finally {
+      setIsQuickSubmitting(false);
     }
   };
 
@@ -352,7 +381,7 @@ const PaperStockManagement = () => {
         )}
       </div>
 
-      {message.text && (
+      {message.text && !isAdding && (
         <div className={`mb-6 p-4 rounded-xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-300 ${
           message.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-red-50 text-red-700 border border-red-100'
         }`}>
@@ -512,19 +541,44 @@ const PaperStockManagement = () => {
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
                 ></textarea>
               </div>
-              <div className="pt-4">
+              <div className="pt-4 space-y-3">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || message.type === 'success'}
                   className={`w-full py-4 rounded-xl font-black uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-3 ${
-                    isSubmitting 
-                      ? 'bg-blue-400 text-white cursor-not-allowed opacity-75' 
-                      : 'bg-blue-600 text-white hover:bg-blue-700 active:scale-95'
+                    message.type === 'success'
+                      ? 'bg-emerald-600 text-white cursor-default'
+                      : isSubmitting 
+                        ? 'bg-blue-400 text-white cursor-not-allowed opacity-75' 
+                        : 'bg-blue-600 text-white hover:bg-blue-700 active:scale-95'
                   }`}
                 >
                   <CheckCircle2 size={20} className={isSubmitting ? 'animate-spin' : ''} />
-                  {isSubmitting ? 'Saving...' : (editingId ? 'Add Stock & Save' : 'Save To Stock')}
+                  {message.type === 'success' 
+                    ? 'Saved Successfully!' 
+                    : isSubmitting 
+                      ? 'Saving...' 
+                      : (editingId ? 'Add Stock & Save' : 'Save To Stock')
+                  }
                 </button>
+
+                {/* Inline Message Banner directly below Submit Button */}
+                {message.text && (
+                  <div className={`p-4 rounded-xl flex items-center justify-center gap-3 text-center font-bold text-sm shadow-md transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${
+                    message.type === 'success' 
+                      ? 'bg-emerald-50 text-emerald-800 border-2 border-emerald-400' 
+                      : 'bg-red-50 text-red-700 border-2 border-red-300'
+                  }`}>
+                    {message.type === 'success' ? (
+                      <CheckCircle2 size={22} className="text-emerald-600 shrink-0 animate-bounce" />
+                    ) : (
+                      <AlertTriangle size={22} className="text-red-500 shrink-0" />
+                    )}
+                    <span className="text-base tracking-wide font-black">
+                      {message.text}
+                    </span>
+                  </div>
+                )}
               </div>
             </form>
           </div>
@@ -907,9 +961,36 @@ const PaperStockManagement = () => {
                 </div>
               </div>
 
-              <button type="submit" className="w-full bg-[#0284c7] hover:bg-[#0369a1] text-white py-4 rounded-xl font-black uppercase tracking-widest transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
-                <Plus size={18} /> Add To Stock
-              </button>
+              <div className="space-y-3 pt-2">
+                <button 
+                  type="submit" 
+                  disabled={isQuickSubmitting || quickAddMessage.type === 'success'}
+                  className={`w-full py-4 rounded-xl font-black uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-2 ${
+                    quickAddMessage.type === 'success'
+                      ? 'bg-emerald-600 text-white cursor-default'
+                      : isQuickSubmitting 
+                        ? 'bg-sky-400 text-white cursor-not-allowed opacity-75'
+                        : 'bg-[#0284c7] hover:bg-[#0369a1] text-white active:scale-95'
+                  }`}
+                >
+                  <Plus size={18} /> {quickAddMessage.type === 'success' ? 'Saved Successfully!' : isQuickSubmitting ? 'Saving...' : 'Add To Stock'}
+                </button>
+
+                {quickAddMessage.text && (
+                  <div className={`p-3.5 rounded-xl flex items-center justify-center gap-2 text-center font-bold text-sm shadow-sm transition-all animate-in fade-in ${
+                    quickAddMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-2 border-emerald-300'
+                      : 'bg-red-50 text-red-700 border-2 border-red-300'
+                  }`}>
+                    {quickAddMessage.type === 'success' ? (
+                      <CheckCircle2 size={18} className="text-emerald-600 animate-bounce" />
+                    ) : (
+                      <AlertTriangle size={18} className="text-red-500" />
+                    )}
+                    <span className="font-black">{quickAddMessage.text}</span>
+                  </div>
+                )}
+              </div>
             </form>
           </div>
         </div>

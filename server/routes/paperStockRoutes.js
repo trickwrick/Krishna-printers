@@ -178,7 +178,13 @@ router.get('/', async (req, res) => {
   try {
     const stock = await PaperStock.find().sort({ updatedAt: -1, createdAt: -1, _id: -1 }).lean();
     
-    // Fallback: If stock doc doesn't have challanNo, find the latest add transaction for it
+    // Quick check: if all stock docs have challanNo, return directly without DB roundtrips
+    const missingChallan = stock.some((s) => !s.challanNo);
+    if (!missingChallan) {
+      return res.json(stock);
+    }
+
+    // Fallback: If any stock doc doesn't have challanNo, find the latest add transaction for it
     const stockWithChallan = await Promise.all(
       stock.map(async (item) => {
         if (item.challanNo) return item;
@@ -215,24 +221,31 @@ router.post('/', async (req, res) => {
       || [resolvedCoverName, resolvedInnerName].filter((value, index, arr) => value && arr.indexOf(value) === index).join(' / ')
       || 'Unnamed Paper';
 
-
-
     const resolvedCoverParty = (coverPartyName || '').trim();
     const resolvedInnerParty = (innerPartyName || '').trim();
 
     const calculatedQty = (Number(coverQuantity) || 0) + (Number(innerQuantity) || 0);
     const resolvedQty = calculatedQty > 0 ? calculatedQty : (Number(quantity) || 0);
 
-    // Prevent duplicate entries created by rapid double-clicks (within 15 seconds)
-    const recentDuplicate = await PaperStock.findOne({
-      name: resolvedName,
-      challanNo: (req.body.challanNo || '').trim(),
-      paperSource: paperSource || 'Company paper',
-      createdAt: { $gte: new Date(Date.now() - 15000) }
-    });
+    // Prevent duplicate entries created by retries or double-clicks (within 15 minutes)
+    const trimmedChallan = (challanNo || req.body.challanNo || '').trim();
+    if (trimmedChallan && trimmedChallan.toLowerCase() !== 'n/a' && trimmedChallan !== '-') {
+      const partyQuery = resolvedCoverParty 
+        ? { $or: [{ coverPartyName: resolvedCoverParty }, { innerPartyName: resolvedCoverParty }] }
+        : (coverSupplier ? { coverSupplier: coverSupplier.trim() } : {});
 
-    if (recentDuplicate) {
-      return res.status(200).json(recentDuplicate);
+      const recentDuplicate = await PaperStock.findOne({
+        challanNo: trimmedChallan,
+        name: resolvedName,
+        paperSource: paperSource || 'Company paper',
+        ...partyQuery,
+        createdAt: { $gte: new Date(Date.now() - 15 * 60 * 1000) } // 15 minutes window
+      });
+
+      if (recentDuplicate) {
+        console.log(`[paper-stock] Prevented duplicate entry for challan ${trimmedChallan}, returning existing stock id ${recentDuplicate._id}`);
+        return res.status(200).json(recentDuplicate);
+      }
     }
 
     const newItem = new PaperStock({

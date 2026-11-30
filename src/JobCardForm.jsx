@@ -706,7 +706,12 @@ export default function JobCardForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        console.warn("Could not parse JSON response:", jsonErr);
+      }
 
       if (res.ok) {
         const updatedStocks = await fetchPaperStocksList();
@@ -731,11 +736,11 @@ export default function JobCardForm() {
         });
         alert("Stock successfully added and selected!");
       } else {
-        alert(data.error || "Failed to add stock.");
+        alert(data?.error || `Error (${res.status}): Failed to add stock.`);
       }
     } catch (err) {
       console.error("Quick add stock error:", err);
-      alert("Server error occurred while adding stock.");
+      alert(err?.message || "Server error occurred while adding stock.");
     } finally {
       setAddingStockLoading(false);
     }
