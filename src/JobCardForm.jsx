@@ -2614,7 +2614,8 @@ export default function JobCardForm() {
                               <span className="tax-field-label">GSTIN :</span> {SELLER.gstin}
                               <span className="ml-4 tax-field-label">PAN :</span> {SELLER.pan}
                             </p>
-                            <p className="job-card-header-party-name text-left mt-1 text-black font-black uppercase" style={{ margin: '4px 0 0 0', lineHeight: 1.3 }}>
+                            <div className="border-t-2 border-gray-500 my-1.5 w-80 max-w-full" />
+                            <p className="job-card-header-party-name text-left mt-1 text-black font-black uppercase" style={{ margin: '2px 0 0 0', lineHeight: 1.3 }}>
                               <span style={{ fontWeight: 900, color: '#000000', fontSize: '14px', textTransform: 'uppercase' }}>PARTY NAME : </span>
                               <span className="party-name-value" style={{ fontWeight: 900, color: '#000000', fontSize: '16px', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
                                 <b>{previewData.partyName || '-'}</b>
