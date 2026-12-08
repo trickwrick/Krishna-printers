@@ -291,7 +291,9 @@ router.post('/', async (req, res) => {
 
     if (req.body.plateSize) {
       req.body.plateSize = String(req.body.plateSize).trim();
-      req.body.plateUseCount = await computePlateUseCount(req.body.plateSize, _id);
+      if (!req.body.plateUseCount || String(req.body.plateUseCount).trim() === '') {
+        req.body.plateUseCount = await computePlateUseCount(req.body.plateSize, _id);
+      }
     }
 
     if (_id) {
