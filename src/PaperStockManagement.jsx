@@ -273,6 +273,7 @@ const PaperStockManagement = () => {
       innerQuantity: '',
       innerPaperSize: item.innerPaperSize || '',
       description: item.description || '',
+      challanNo: item.challanNo || item.coverChallanNo || '',
       lowStockThreshold: item.lowStockThreshold || 100,
       paperSource: item.paperSource || 'Company paper'
     });

@@ -53,6 +53,32 @@ const ContactSupport = () => (
 
     <div className="bg-white rounded-lg shadow-sm border border-gray-100 w-full px-8 sm:px-12 lg:px-16 py-8 sm:py-10">
       <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-5">
+        Software Information
+      </h2>
+
+      <div className="flex flex-col items-start gap-3">
+        <div className="inline-flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm text-gray-600">
+          <span>Software Activated/Purchased On:</span>
+          <span className="font-bold text-gray-900">01 Sep 2026</span>
+        </div>
+
+        <div className="inline-flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm text-gray-600">
+          <span>Subscription Type:</span>
+          <span className="font-bold text-gray-900">Annual</span>
+        </div>
+
+        <div className="inline-flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-4 py-2.5 text-sm text-gray-600">
+          <span>Status:</span>
+          <span className="inline-flex items-center gap-1.5 bg-emerald-100/80 text-emerald-700 font-bold text-xs px-3 py-1 rounded-full">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            Active
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div className="bg-white rounded-lg shadow-sm border border-gray-100 w-full px-8 sm:px-12 lg:px-16 py-8 sm:py-10">
+      <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-5">
         Support &amp; Maintenance:
       </h2>
 
