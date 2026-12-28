@@ -855,6 +855,9 @@ export function generatePrintHtml(elementId, options = {}) {
           .financial-statement-table thead {
             display: table-header-group !important;
           }
+          table.no-repeat-thead thead {
+            display: table-row-group !important;
+          }
           .financial-statement-table tr {
             page-break-inside: avoid !important;
             break-inside: avoid !important;

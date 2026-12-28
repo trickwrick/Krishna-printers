@@ -110,29 +110,29 @@ const PaperStockStatements = () => {
   const handleRevert = async (item) => {
     // Check if it's a derived transaction
     if (String(item._id).startsWith('add-') || String(item._id).startsWith('deduct-')) {
-       if (item.transactionType === 'deduct') {
-          alert(`This deduction is automatically calculated from Job Card ${item.jobNumber ? `(#${item.jobNumber})` : ''}. To revert it, please go to Job Cards and update or delete that Job Card.`);
-       } else {
-          alert('This is an opening stock entry. To change it, please go to the Stock section and edit the stock quantity directly.');
-       }
-       return;
+      if (item.transactionType === 'deduct') {
+        alert(`This deduction is automatically calculated from Job Card ${item.jobNumber ? `(#${item.jobNumber})` : ''}. To revert it, please go to Job Cards and update or delete that Job Card.`);
+      } else {
+        alert('This is an opening stock entry. To change it, please go to the Stock section and edit the stock quantity directly.');
+      }
+      return;
     }
-    
+
     // Fallback for actual API transactions (if implemented in future)
     const name = item.stockName || item.paperName || 'this transaction';
     const confirmRevert = window.confirm(`Are you sure you want to revert/undo ${name}?`);
-    
+
     if (confirmRevert) {
       try {
         if (item._id) {
-           const res = await fetch(`${API_BASE_URL}/api/paper-stock/transactions/${item._id}`, { method: 'DELETE' });
-           if (res.ok) {
-              loadTransactions();
-              alert(`${name} has been successfully reverted!`);
-              return;
-           }
+          const res = await fetch(`${API_BASE_URL}/api/paper-stock/transactions/${item._id}`, { method: 'DELETE' });
+          if (res.ok) {
+            loadTransactions();
+            alert(`${name} has been successfully reverted!`);
+            return;
+          }
         }
-        
+
         // Update local state temporarily if no endpoint supports it
         setTransactions(prev => prev.filter(t => t._id !== item._id));
         alert(`${name} has been successfully reverted!`);
@@ -389,11 +389,10 @@ const PaperStockStatements = () => {
               key={p.id}
               type="button"
               onClick={() => setPeriodFilter(p.id)}
-              className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
-                periodFilter === p.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-gray-500 hover:bg-gray-50'
-              }`}
+              className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${periodFilter === p.id
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-gray-500 hover:bg-gray-50'
+                }`}
             >
               {p.label}
             </button>
@@ -446,16 +445,14 @@ const PaperStockStatements = () => {
               <button
                 type="button"
                 onClick={() => setAvailabilityFilter('all')}
-                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${
-                  availabilityFilter === 'all'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-900'
-                }`}
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${availabilityFilter === 'all'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+                  }`}
               >
                 <span>All</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  availabilityFilter === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-600'
-                }`}>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${availabilityFilter === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-600'
+                  }`}>
                   {availabilityCounts.all}
                 </span>
               </button>
@@ -463,16 +460,14 @@ const PaperStockStatements = () => {
               <button
                 type="button"
                 onClick={() => setAvailabilityFilter('available')}
-                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${
-                  availabilityFilter === 'available'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-gray-600 hover:text-emerald-700'
-                }`}
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${availabilityFilter === 'available'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-gray-600 hover:text-emerald-700'
+                  }`}
               >
                 <span>Available Stock</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  availabilityFilter === 'available' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'
-                }`}>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${availabilityFilter === 'available' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'
+                  }`}>
                   {availabilityCounts.available}
                 </span>
               </button>
@@ -480,16 +475,14 @@ const PaperStockStatements = () => {
               <button
                 type="button"
                 onClick={() => setAvailabilityFilter('completed')}
-                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${
-                  availabilityFilter === 'completed'
-                    ? 'bg-gray-800 text-white shadow-xs'
-                    : 'text-gray-500 hover:text-gray-900'
-                }`}
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${availabilityFilter === 'completed'
+                  ? 'bg-gray-800 text-white shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+                  }`}
               >
                 <span>Completed / Nil</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  availabilityFilter === 'completed' ? 'bg-gray-950 text-white' : 'bg-gray-200 text-gray-600'
-                }`}>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${availabilityFilter === 'completed' ? 'bg-gray-950 text-white' : 'bg-gray-200 text-gray-600'
+                  }`}>
                   {availabilityCounts.completed}
                 </span>
               </button>
@@ -564,8 +557,16 @@ const PaperStockStatements = () => {
                 <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">Paper Stock ({activeTab})</p>
               </div>
               <div className="bg-white border border-gray-200/80 rounded-xl p-3">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Filter</p>
-                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5 capitalize">{typeFilter === 'all' ? 'All Transactions' : typeFilter}</p>
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Statement Period</p>
+                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">
+                  {periodFilter === 'month' && selectedMonth
+                    ? `Month: ${selectedMonth}`
+                    : periodFilter === 'date' && selectedDate
+                      ? `Date: ${selectedDate}`
+                      : periodFilter === 'range'
+                        ? `${fromDate || 'Start'} to ${toDate || 'End'}`
+                        : 'All Transactions'}
+                </p>
               </div>
               <div className="bg-white border border-gray-200/80 rounded-xl p-3">
                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Available Balance</p>
@@ -581,7 +582,7 @@ const PaperStockStatements = () => {
           </div>
 
           <div className="overflow-x-auto financial-statement-table-wrap">
-            <table className="w-full text-left whitespace-nowrap">
+            <table className="w-full text-left whitespace-nowrap no-repeat-thead">
               <thead className="sticky top-0 z-10 bg-indigo-600 text-white">
                 <tr className="text-[11px] font-black uppercase tracking-[0.12em] border-b border-indigo-700">
                   <th className="px-6 py-4">Txn Date</th>
@@ -593,123 +594,123 @@ const PaperStockStatements = () => {
                   <th className="px-6 py-4 text-center no-print">Actions</th>
                 </tr>
               </thead>
-            <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                <tr><td colSpan="7" className="px-6 py-20 text-center text-gray-400 font-bold animate-pulse uppercase">Loading...</td></tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-20 text-center">
-                    <p className="text-red-500 font-bold mb-3">{error}</p>
-                    <button
-                      type="button"
-                      onClick={loadTransactions}
-                      className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700"
-                    >
-                      Try again
-                    </button>
-                  </td>
-                </tr>
-              ) : filteredTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-20 text-center text-gray-400 italic">
-                    No transactions yet. Add new stock or consume paper via Job Cards — history will appear here.
-                  </td>
-                </tr>
-              ) : (
-                filteredTransactions.map((item) => (
-                  <tr key={item._id} className="hover:bg-gray-50/60 transition-colors">
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-2 text-sm font-bold text-gray-700">
-                        <Calendar size={14} className="text-indigo-500" />
-                        {formatDateTime(item.createdAt)}
-                      </div>
+              <tbody className="divide-y divide-gray-50">
+                {loading ? (
+                  <tr><td colSpan="7" className="px-6 py-20 text-center text-gray-400 font-bold animate-pulse uppercase">Loading...</td></tr>
+                ) : error ? (
+                  <tr>
+                    <td colSpan="7" className="px-6 py-20 text-center">
+                      <p className="text-red-500 font-bold mb-3">{error}</p>
+                      <button
+                        type="button"
+                        onClick={loadTransactions}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700"
+                      >
+                        Try again
+                      </button>
                     </td>
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-2">
-                        <Layers size={14} className="text-indigo-500" />
-                        <div>
-                          <p className="font-black text-gray-900 uppercase text-sm">{item.paperName || item.stockName || '-'}</p>
-                          {item.gsm && (
-                            <span className="inline-block mt-0.5 text-[10px] font-bold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
-                              {item.gsm} GSM {item.paperSize ? `• ${item.paperSize}` : ''}
+                  </tr>
+                ) : filteredTransactions.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="px-6 py-20 text-center text-gray-400 italic">
+                      No transactions yet. Add new stock or consume paper via Job Cards — history will appear here.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTransactions.map((item) => (
+                    <tr key={item._id} className="hover:bg-gray-50/60 transition-colors">
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2 text-sm font-bold text-gray-700">
+                          <Calendar size={14} className="text-indigo-500" />
+                          {formatDateTime(item.createdAt)}
+                        </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2">
+                          <Layers size={14} className="text-indigo-500" />
+                          <div>
+                            <p className="font-black text-gray-900 uppercase text-sm">{item.paperName || item.stockName || '-'}</p>
+                            {item.gsm && (
+                              <span className="inline-block mt-0.5 text-[10px] font-bold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
+                                {item.gsm} GSM {item.paperSize ? `• ${item.paperSize}` : ''}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 text-center">
+                        {item.transactionType === 'add' ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black uppercase ring-1 ring-emerald-100">
+                            <ArrowUpCircle size={12} /> Stock Added
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-red-600 rounded-full text-[10px] font-black uppercase ring-1 ring-red-100">
+                            <ArrowDownCircle size={12} /> Stock Deducted
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-5 text-right">
+                        <p className={`font-black text-sm ${item.transactionType === 'add' ? 'text-emerald-600' : 'text-red-500'}`}>
+                          {item.transactionType === 'add' ? '+' : '-'}{item.quantity?.toLocaleString()} Sheets
+                        </p>
+                      </td>
+                      <td className="px-6 py-5">
+                        {item.partyName ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5 text-sm font-bold text-gray-800">
+                              <User size={13} className="text-gray-400" />
+                              {item.partyName}
+                            </div>
+                            {item.jobNumber && (
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600">
+                                <Hash size={12} />
+                                {item.jobNumber}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs font-semibold text-gray-400 italic">
+                            {item.note || 'Stock feed'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-5 text-right">
+                        <div className="flex flex-col items-end gap-1">
+                          <p className="font-black text-gray-900 text-sm">{item.balanceAfter?.toLocaleString()} Sheets</p>
+                          {(Number(item.balanceAfter) || 0) > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[9px] font-black uppercase ring-1 ring-emerald-100">
+                              Available
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full text-[9px] font-black uppercase ring-1 ring-gray-200">
+                              Completed
                             </span>
                           )}
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-5 text-center">
-                      {item.transactionType === 'add' ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black uppercase ring-1 ring-emerald-100">
-                          <ArrowUpCircle size={12} /> Stock Added
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-red-600 rounded-full text-[10px] font-black uppercase ring-1 ring-red-100">
-                          <ArrowDownCircle size={12} /> Stock Deducted
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      <p className={`font-black text-sm ${item.transactionType === 'add' ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {item.transactionType === 'add' ? '+' : '-'}{item.quantity?.toLocaleString()} Sheets
-                      </p>
-                    </td>
-                    <td className="px-6 py-5">
-                      {item.partyName ? (
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 text-sm font-bold text-gray-800">
-                            <User size={13} className="text-gray-400" />
-                            {item.partyName}
-                          </div>
-                          {item.jobNumber && (
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600">
-                              <Hash size={12} />
-                              {item.jobNumber}
-                            </div>
-                          )}
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex items-center justify-center gap-3">
+                          <button
+                            onClick={() => handleView(item)}
+                            title="View Details"
+                            className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-all focus:outline-none"
+                          >
+                            <Eye size={16} />
+                          </button>
+                          <button
+                            onClick={() => handleRevert(item)}
+                            title="Revert/Undo"
+                            className="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-all focus:outline-none"
+                          >
+                            <RotateCcw size={16} />
+                          </button>
                         </div>
-                      ) : (
-                        <span className="text-xs font-semibold text-gray-400 italic">
-                          {item.note || 'Stock feed'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      <div className="flex flex-col items-end gap-1">
-                        <p className="font-black text-gray-900 text-sm">{item.balanceAfter?.toLocaleString()} Sheets</p>
-                        {(Number(item.balanceAfter) || 0) > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[9px] font-black uppercase ring-1 ring-emerald-100">
-                            Available
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full text-[9px] font-black uppercase ring-1 ring-gray-200">
-                            Completed
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-5">
-                      <div className="flex items-center justify-center gap-3">
-                        <button 
-                          onClick={() => handleView(item)}
-                          title="View Details"
-                          className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-all focus:outline-none"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        <button 
-                          onClick={() => handleRevert(item)}
-                          title="Revert/Undo"
-                          className="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-all focus:outline-none"
-                        >
-                          <RotateCcw size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
 
           {/* Bank Statement Summary Footer */}
@@ -750,8 +751,8 @@ const PaperStockStatements = () => {
           .reduce((sum, t) => sum + (Number(t.quantity) || 0), 0);
         const modalBalance = ledgerTransactions.length > 0
           ? (ledgerTransactions[0].balanceAfter !== undefined
-              ? ledgerTransactions[0].balanceAfter
-              : Math.max(0, modalAdded - modalDeducted))
+            ? ledgerTransactions[0].balanceAfter
+            : Math.max(0, modalAdded - modalDeducted))
           : 0;
 
         return (
@@ -762,11 +763,10 @@ const PaperStockStatements = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-xl sm:text-2xl font-black text-gray-900">Stock Ledger</h3>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                      (selectedTransaction.paperSource || 'Company paper') === 'Party paper'
-                        ? 'bg-purple-100 text-purple-700'
-                        : 'bg-blue-100 text-blue-700'
-                    }`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${(selectedTransaction.paperSource || 'Company paper') === 'Party paper'
+                      ? 'bg-purple-100 text-purple-700'
+                      : 'bg-blue-100 text-blue-700'
+                      }`}>
                       {(selectedTransaction.paperSource || 'Company paper') === 'Party paper' ? '🎉 Party Paper' : '🏢 Company Paper'}
                     </span>
                   </div>
@@ -792,7 +792,7 @@ const PaperStockStatements = () => {
                     )}
                   </div>
                 </div>
-                <button 
+                <button
                   onClick={closeViewModal}
                   className="p-2 hover:bg-gray-100 text-gray-500 rounded-full transition-colors"
                 >
@@ -815,7 +815,7 @@ const PaperStockStatements = () => {
                   <p className="text-base sm:text-lg font-black text-indigo-700 mt-0.5">{modalBalance.toLocaleString()} Sheets</p>
                 </div>
               </div>
-              
+
               {/* Transactions List */}
               <div className="p-4 bg-gray-50/50 overflow-y-auto grow space-y-3">
                 {ledgerTransactions.length === 0 ? (
@@ -855,7 +855,7 @@ const PaperStockStatements = () => {
                           <p className="text-sm font-black text-indigo-700 flex items-center gap-1.5">
                             {t.partyName ? (
                               <>
-                                <span className="text-indigo-400 text-lg leading-none">#</span> 
+                                <span className="text-indigo-400 text-lg leading-none">#</span>
                                 Job Card: {t.jobNumber || '-'} {t.partyName ? `(${t.partyName})` : ''}
                               </>
                             ) : (

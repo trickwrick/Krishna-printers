@@ -32,7 +32,7 @@ const PlateStockStatements = () => {
   const loadTransactions = async () => {
     setLoading(true);
     setError('');
-    
+
     try {
       const txRes = await fetch(`${API_BASE_URL}/api/plate-stock/transactions`);
       if (!txRes.ok) {
@@ -150,9 +150,8 @@ const PlateStockStatements = () => {
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-3 px-4 rounded-xl font-bold uppercase tracking-wider text-xs transition-all ${
-                activeTab === tab ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'
-              }`}
+              className={`flex-1 py-3 px-4 rounded-xl font-bold uppercase tracking-wider text-xs transition-all ${activeTab === tab ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'
+                }`}
             >
               {tab === 'Company plate' ? '🏢 Company Plate' : '🎉 Party Plate'}
             </button>
@@ -167,9 +166,8 @@ const PlateStockStatements = () => {
             <button
               key={filter.id}
               onClick={() => setTypeFilter(filter.id)}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
-                typeFilter === filter.id ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'
-              }`}
+              className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${typeFilter === filter.id ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50'
+                }`}
             >
               {filter.label}
             </button>
@@ -190,11 +188,10 @@ const PlateStockStatements = () => {
               key={p.id}
               type="button"
               onClick={() => setPeriodFilter(p.id)}
-              className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
-                periodFilter === p.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-gray-500 hover:bg-gray-50'
-              }`}
+              className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${periodFilter === p.id
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-gray-500 hover:bg-gray-50'
+                }`}
             >
               {p.label}
             </button>
@@ -308,8 +305,16 @@ const PlateStockStatements = () => {
                 <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">Plate Stock ({activeTab})</p>
               </div>
               <div className="bg-white border border-gray-200/80 rounded-xl p-3">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Filter</p>
-                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5 capitalize">{typeFilter === 'all' ? 'All Transactions' : typeFilter}</p>
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Statement Period</p>
+                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">
+                  {periodFilter === 'month' && selectedMonth
+                    ? `Month: ${selectedMonth}`
+                    : periodFilter === 'date' && selectedDate
+                      ? `Date: ${selectedDate}`
+                      : periodFilter === 'range'
+                        ? `${fromDate || 'Start'} to ${toDate || 'End'}`
+                        : 'All Transactions'}
+                </p>
               </div>
               <div className="bg-white border border-gray-200/80 rounded-xl p-3">
                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Net Added</p>
@@ -325,7 +330,7 @@ const PlateStockStatements = () => {
           </div>
 
         <div className="overflow-x-auto financial-statement-table-wrap min-h-75">
-          <table className="w-full text-left whitespace-nowrap">
+          <table className="w-full text-left whitespace-nowrap no-repeat-thead">
             <thead className="sticky top-0 z-10 bg-indigo-600 text-white">
               <tr className="text-[11px] font-black uppercase tracking-[0.12em] border-b border-indigo-700">
                 <th className="px-6 py-4">Txn Date</th>
@@ -352,97 +357,114 @@ const PlateStockStatements = () => {
                     </button>
                   </td>
                 </tr>
-              ) : filteredTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan="6" className="px-6 py-20 text-center text-gray-400 italic">
-                    No transactions yet. Add or deduct plate stock and the history will appear here.
-                  </td>
-                </tr>
-              ) : (
-                filteredTransactions.map((item) => (
-                  <tr key={item._id} className="hover:bg-gray-50/60 transition-colors">
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-2 text-sm font-bold text-gray-700">
-                        <Calendar size={14} className="text-indigo-500" />
-                        {formatDateTime(item.createdAt)}
-                      </div>
-                    </td>
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-2">
-                        <Database size={14} className="text-indigo-500" />
-                        <p className="font-black text-gray-900 uppercase text-sm">{item.plateName}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-5 text-center">
-                      {item.transactionType === 'add' ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black uppercase ring-1 ring-emerald-100">
-                          <ArrowUpCircle size={12} /> Plate Added
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-red-600 rounded-full text-[10px] font-black uppercase ring-1 ring-red-100">
-                          <ArrowDownCircle size={12} /> Plate Deducted
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      <p className={`font-black text-sm ${item.transactionType === 'add' ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {item.transactionType === 'add' ? '+' : '-'}{item.quantity?.toLocaleString()} Plates
-                      </p>
-                    </td>
-                    <td className="px-6 py-5">
-                      {item.transactionType === 'deduct' && item.partyName ? (
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 text-sm font-bold text-gray-800">
-                            <User size={13} className="text-gray-400" />
-                            {item.partyName}
-                          </div>
-                          {item.jobNumber && (
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600">
-                              <Hash size={12} />
-                              {item.jobNumber}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-xs font-semibold text-gray-400 italic">
-                          {item.note || 'Plate feed'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      <p className="font-black text-gray-900 text-sm">{item.balanceAfter?.toLocaleString()} Plates</p>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {loading ? (
+                  <tr><td colSpan="6" className="px-6 py-20 text-center text-gray-400 font-bold animate-pulse uppercase">Loading...</td></tr>
+                ) : error ? (
+                  <tr>
+                    <td colSpan="6" className="px-6 py-20 text-center">
+                      <p className="text-red-500 font-bold mb-3">{error}</p>
+                      <button
+                        type="button"
+                        onClick={loadTransactions}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700"
+                      >
+                        Try again
+                      </button>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Bank Statement Summary Footer */}
-        <div className="p-6 border-t border-indigo-100 bg-slate-50/70">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-            <div>
-              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Total Plates Added</p>
-              <p className="text-sm font-black text-emerald-700 mt-0.5">{totalAdded.toLocaleString()} Plates</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Total Plates Deducted</p>
-              <p className="text-sm font-black text-red-600 mt-0.5">{totalDeducted.toLocaleString()} Plates</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Net Balance</p>
-              <p className="text-sm font-black text-gray-900 mt-0.5">{(totalAdded - totalDeducted).toLocaleString()} Plates</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Entries In Statement</p>
-              <p className="text-sm font-black text-indigo-700 mt-0.5">{filteredTransactions.length}</p>
-            </div>
+                ) : filteredTransactions.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="px-6 py-20 text-center text-gray-400 italic">
+                      No transactions yet. Add or deduct plate stock and the history will appear here.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTransactions.map((item) => (
+                    <tr key={item._id} className="hover:bg-gray-50/60 transition-colors">
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2 text-sm font-bold text-gray-700">
+                          <Calendar size={14} className="text-indigo-500" />
+                          {formatDateTime(item.createdAt)}
+                        </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2">
+                          <Database size={14} className="text-indigo-500" />
+                          <p className="font-black text-gray-900 uppercase text-sm">{item.plateName}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 text-center">
+                        {item.transactionType === 'add' ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black uppercase ring-1 ring-emerald-100">
+                            <ArrowUpCircle size={12} /> Plate Added
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-red-600 rounded-full text-[10px] font-black uppercase ring-1 ring-red-100">
+                            <ArrowDownCircle size={12} /> Plate Deducted
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-5 text-right">
+                        <p className={`font-black text-sm ${item.transactionType === 'add' ? 'text-emerald-600' : 'text-red-500'}`}>
+                          {item.transactionType === 'add' ? '+' : '-'}{item.quantity?.toLocaleString()} Plates
+                        </p>
+                      </td>
+                      <td className="px-6 py-5">
+                        {item.transactionType === 'deduct' && item.partyName ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5 text-sm font-bold text-gray-800">
+                              <User size={13} className="text-gray-400" />
+                              {item.partyName}
+                            </div>
+                            {item.jobNumber && (
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600">
+                                <Hash size={12} />
+                                {item.jobNumber}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs font-semibold text-gray-400 italic">
+                            {item.note || 'Plate feed'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-5 text-right">
+                        <p className="font-black text-gray-900 text-sm">{item.balanceAfter?.toLocaleString()} Plates</p>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-          <p className="text-center text-[11px] italic font-semibold text-indigo-500 pt-3 border-t border-gray-200/70">
-            This is a computer generated statement and does not require signature. | {SELLER.name}
-          </p>
-        </div>
+
+          {/* Bank Statement Summary Footer */}
+          <div className="p-6 border-t border-indigo-100 bg-slate-50/70">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+              <div>
+                <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Total Plates Added</p>
+                <p className="text-sm font-black text-emerald-700 mt-0.5">{totalAdded.toLocaleString()} Plates</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Total Plates Deducted</p>
+                <p className="text-sm font-black text-red-600 mt-0.5">{totalDeducted.toLocaleString()} Plates</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Net Balance</p>
+                <p className="text-sm font-black text-gray-900 mt-0.5">{(totalAdded - totalDeducted).toLocaleString()} Plates</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Entries In Statement</p>
+                <p className="text-sm font-black text-indigo-700 mt-0.5">{filteredTransactions.length}</p>
+              </div>
+            </div>
+            <p className="text-center text-[11px] italic font-semibold text-indigo-500 pt-3 border-t border-gray-200/70">
+              This is a computer generated statement and does not require signature. | {SELLER.name}
+            </p>
+          </div>
         </div>
       </div>
     </div>
