@@ -329,33 +329,16 @@ const PlateStockStatements = () => {
             </div>
           </div>
 
-        <div className="overflow-x-auto financial-statement-table-wrap min-h-75">
-          <table className="w-full text-left whitespace-nowrap no-repeat-thead">
-            <thead className="sticky top-0 z-10 bg-indigo-600 text-white">
-              <tr className="text-[11px] font-black uppercase tracking-[0.12em] border-b border-indigo-700">
-                <th className="px-6 py-4">Txn Date</th>
-                <th className="px-6 py-4">Plate Name</th>
-                <th className="px-6 py-4 text-center">Action</th>
-                <th className="px-6 py-4 text-right">Quantity</th>
-                <th className="px-6 py-4">Party / Job</th>
-                <th className="px-6 py-4 text-right">Balance After</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                <tr><td colSpan="6" className="px-6 py-20 text-center text-gray-400 font-bold animate-pulse uppercase">Loading...</td></tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan="6" className="px-6 py-20 text-center">
-                    <p className="text-red-500 font-bold mb-3">{error}</p>
-                    <button
-                      type="button"
-                      onClick={loadTransactions}
-                      className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700"
-                    >
-                      Try again
-                    </button>
-                  </td>
+          <div className="overflow-x-auto financial-statement-table-wrap min-h-75">
+            <table className="w-full text-left whitespace-nowrap no-repeat-thead">
+              <thead className="sticky top-0 z-10 bg-indigo-600 text-white">
+                <tr className="text-[11px] font-black uppercase tracking-[0.12em] border-b border-indigo-700">
+                  <th className="px-6 py-4">Txn Date</th>
+                  <th className="px-6 py-4">Plate Name</th>
+                  <th className="px-6 py-4 text-center">Action</th>
+                  <th className="px-6 py-4 text-right">Quantity</th>
+                  <th className="px-6 py-4">Party / Job</th>
+                  <th className="px-6 py-4 text-right">Balance After</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
