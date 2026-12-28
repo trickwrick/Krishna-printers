@@ -98,7 +98,7 @@ export function generatePrintHtml(elementId, options = {}) {
         <meta charset="UTF-8" />
         <title>${docTitle || 'Print'}</title>
         <style>
-          @page { size: ${isChallan ? 'A5 portrait' : isFinancialStatement ? 'A4 landscape' : 'A4'}; margin: ${pageMargin}; }
+          @page { size: ${isChallan ? 'A5 portrait' : 'A4'}; margin: ${pageMargin}; }
           * {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -678,7 +678,7 @@ export function generatePrintHtml(elementId, options = {}) {
           .estimate-print-page.estimate-print-compact .estimate-print-meta-grid > div { padding: 4px !important; }
           ` : ''}
           ${isFinancialStatement ? `
-          @page { size: A4 landscape; margin: 4mm !important; background: white; }
+          @page { size: A4; margin: 4mm !important; background: white; }
           html, body, body > div, .financial-statement-print {
             background: #ffffff !important;
             width: 100% !important;

@@ -87,6 +87,7 @@ export const downloadAsPDF = async (elementId, filename, onProgressChange = () =
     const isChallan = elementId === 'printable-challan' || element.classList.contains('challan-print-page');
     const isTaxInvoice = (elementId === 'printable-invoice' || elementId === 'printable-inner' || elementId === 'printable-estimate' || element.classList.contains('tax-invoice-print-page') || element.classList.contains('estimate-print-page')) && !isChallan;
     const isReport = elementId === 'report-table-container';
+    const isFinancialStatement = elementId === 'printable-financial-statement' || elementId === 'printable-paper-statement' || elementId === 'printable-plate-statement' || element.classList.contains('financial-statement-print');
 
     const baseName = filename.replace(/\.(pdf|png)$/i, '');
     const cleanFilename = `${baseName}.png`;
@@ -104,6 +105,8 @@ export const downloadAsPDF = async (elementId, filename, onProgressChange = () =
     const pageMargin = isJobCard ? '0mm' : (isChallan || isEstimate) ? '4mm' : isReport ? '4mm' : '5mm';
     const printEmulationCss = `<style id="print-emulation">
       html body { padding: ${pageMargin} !important; margin: 0 !important; background: #ffffff !important; box-sizing: border-box !important; }
+      .financial-statement-print table { width: 100% !important; table-layout: fixed !important; }
+      .financial-statement-print th, .financial-statement-print td { white-space: normal !important; word-break: break-word !important; padding: 6px 8px !important; font-size: 11px !important; }
     </style>`;
     const fullPrintHtml = rawPrintHtml
       .replace(/@media\s+print/gi, '@media all')

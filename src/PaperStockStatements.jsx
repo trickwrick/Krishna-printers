@@ -640,7 +640,7 @@ const PaperStockStatements = () => {
                       </td>
                       <td className="px-6 py-5 text-center">
                         {item.transactionType === 'add' ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black uppercase ring-1 ring-emerald-100">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black uppercase ring-1 ring-emerald-100" style={{ color: '#047857' }}>
                             <ArrowUpCircle size={12} /> Stock Added
                           </span>
                         ) : (
