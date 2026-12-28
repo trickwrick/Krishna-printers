@@ -14,6 +14,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { SELLER } from './utils/taxDocumentPrint';
+import { downloadAsPDF } from './utils/pdfExport';
 import { printElement } from './utils/printDocument';
 import { API_BASE_URL } from './utils/apiBase';
 import { hasPermission } from './utils/permissions';
@@ -39,6 +40,7 @@ const Statements = ({ defaultTab = 'transactions' }) => {
   const [selectedMonth, setSelectedMonth] = useState(getDefaultMonthValue());
   const [statementDateRange, setStatementDateRange] = useState({ start: '', end: '' });
   const [dateFilter, setDateFilter] = useState('1m');
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [customRange, setCustomRange] = useState({ start: '', end: '' });
   const [activeTab, setActiveTab] = useState(defaultTab);
@@ -471,14 +473,24 @@ const Statements = ({ defaultTab = 'transactions' }) => {
                 />
               </div>
               {hasPermission('statements', 'print') && (
-                <button
-                  type="button"
-                  onClick={handlePrintStatement}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition-all"
-                >
-                  <Printer size={16} />
-                  Print Statement
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrintStatement}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition-all"
+                  >
+                    <Printer size={16} />
+                    Print Statement
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDownloadingPdf}
+                    onClick={() => downloadAsPDF('printable-financial-statement', 'Account_Statement', setIsDownloadingPdf)}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all"
+                  >
+                    Download PDF
+                  </button>
+                </>
               )}
             </div>
           </div>

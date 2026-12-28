@@ -7,8 +7,13 @@ import {
   User,
   Hash,
   Database,
+  Printer,
+  Download,
 } from 'lucide-react';
 import { API_BASE_URL } from './utils/apiBase';
+import { SELLER } from './utils/taxDocumentPrint';
+import { printElement } from './utils/printDocument';
+import { downloadAsPDF } from './utils/pdfExport';
 
 const PlateStockStatements = () => {
   const [transactions, setTransactions] = useState([]);
@@ -17,6 +22,12 @@ const PlateStockStatements = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('Company plate');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [periodFilter, setPeriodFilter] = useState('all'); // 'all', 'month', 'date', 'range'
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [fromDate, setFromDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const loadTransactions = async () => {
     setLoading(true);
@@ -52,6 +63,24 @@ const PlateStockStatements = () => {
   const filteredTransactions = transactions.filter((item) => {
     const matchesTab = (item.plateSource || 'Company plate') === activeTab;
     const matchesType = typeFilter === 'all' || item.transactionType === typeFilter;
+    if (periodFilter === 'month' && selectedMonth) {
+      const d = item.createdAt ? new Date(item.createdAt) : null;
+      if (!d || Number.isNaN(d.getTime())) return false;
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (ym !== selectedMonth) return false;
+    } else if (periodFilter === 'date' && selectedDate) {
+      const d = item.createdAt ? new Date(item.createdAt) : null;
+      if (!d || Number.isNaN(d.getTime())) return false;
+      const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (ymd !== selectedDate) return false;
+    } else if (periodFilter === 'range') {
+      const d = item.createdAt ? new Date(item.createdAt) : null;
+      if (!d || Number.isNaN(d.getTime())) return false;
+      const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (fromDate && ymd < fromDate) return false;
+      if (toDate && ymd > toDate) return false;
+    }
+
     const query = searchQuery.toLowerCase();
     const matchesSearch =
       (item.plateName || '').toLowerCase().includes(query) ||
@@ -148,26 +177,158 @@ const PlateStockStatements = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="p-6 border-b border-gray-50 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <h2 className="text-lg font-bold text-gray-900">Plate Transaction History</h2>
-          <div className="relative w-full sm:w-72">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      {/* Period Filter: ALL / MONTH / DATE / DATE RANGE */}
+      <div className="bg-white p-2 rounded-2xl shadow-sm border border-gray-100 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="flex flex-1 gap-2 flex-wrap">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'month', label: 'Month / Year' },
+            { id: 'date', label: 'Date / Day' },
+            { id: 'range', label: 'From - To Date' },
+          ].map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPeriodFilter(p.id)}
+              className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
+                periodFilter === p.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-gray-500 hover:bg-gray-50'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        {periodFilter === 'month' && (
+          <input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+        )}
+        {periodFilter === 'date' && (
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+        )}
+        {periodFilter === 'range' && (
+          <div className="flex items-center gap-2">
             <input
-              type="text"
-              placeholder="Search plate, party, job..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500/20"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20"
+              title="From Date"
             />
+            <span className="text-xs font-bold text-gray-400">to</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20"
+              title="To Date"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="p-6 border-b border-gray-50 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+          <h2 className="text-lg font-bold text-gray-900">Plate Transaction History</h2>
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
+            <div className="relative w-full sm:w-72">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search plate, party, job..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500/20"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => printElement('printable-plate-statement', { docTitle: `Plate_Stock_Statement_${activeTab.replace(/\s+/g, '_')}` })}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all shrink-0"
+            >
+              <Printer size={16} />
+              <span>Print Statement</span>
+            </button>
+            <button
+              type="button"
+              disabled={isDownloadingPdf}
+              onClick={() => downloadAsPDF('printable-plate-statement', `Plate_Stock_Statement_${activeTab.replace(/\s+/g, '_')}`, setIsDownloadingPdf)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-sm transition-all shrink-0"
+            >
+              <Download size={16} />
+              <span>{isDownloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+            </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto min-h-75">
+        <div id="printable-plate-statement" className="financial-statement-print bg-white">
+          {/* Bank Statement Style Header */}
+          <div className="p-6 sm:p-8 border-b border-indigo-100 bg-linear-to-r from-slate-50 via-white to-indigo-50/40">
+            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-6">
+              <div>
+                <h3 className="text-xl font-black text-gray-900 uppercase tracking-tight">{SELLER.name}</h3>
+                <p className="text-xs text-gray-600 font-semibold mt-1 max-w-md">{SELLER.address}</p>
+                {(SELLER.tel || SELLER.email) && (
+                  <p className="text-xs text-gray-600 font-semibold mt-0.5">{[SELLER.tel, SELLER.email].filter(Boolean).join(', ')}</p>
+                )}
+                <p className="text-xs text-gray-800 font-bold mt-1">
+                  <span className="text-gray-500">GSTIN :</span> {SELLER.gstin}
+                  <span className="ml-3 text-gray-500">PAN :</span> {SELLER.pan}
+                </p>
+              </div>
+
+              <div className="text-left md:text-right flex flex-col md:items-end w-full md:w-auto">
+                <div className="border-y-2 border-indigo-800 py-2 px-1 mb-3 w-full md:w-auto">
+                  <p className="text-base sm:text-lg font-black text-indigo-950 tracking-[0.3em] uppercase">
+                    A C C O U N T<br />S T A T E M E N T
+                  </p>
+                </div>
+                <p className="text-[10px] font-black text-indigo-700 uppercase tracking-widest mb-1">Bank Details</p>
+                <p className="text-xs text-gray-600"><span className="text-gray-400 font-semibold">Account Holder:</span> <span className="font-bold text-gray-900">{SELLER.bank.holder}</span></p>
+                {SELLER.bank.name && <p className="text-xs text-gray-600"><span className="text-gray-400 font-semibold">Bank:</span> <span className="font-bold text-gray-900">{SELLER.bank.name}</span></p>}
+                {SELLER.bank.account && <p className="text-xs text-gray-600"><span className="text-gray-400 font-semibold">A/c No:</span> <span className="font-bold text-gray-900">{SELLER.bank.account}</span></p>}
+                {SELLER.bank.ifsc && <p className="text-xs text-gray-600"><span className="text-gray-400 font-semibold">IFSC:</span> <span className="font-bold text-gray-900">{SELLER.bank.ifsc}</span></p>}
+                {SELLER.bank.branch && <p className="text-xs text-gray-600"><span className="text-gray-400 font-semibold">Branch:</span> <span className="font-bold text-gray-900">{SELLER.bank.branch}</span></p>}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-white border border-gray-200/80 rounded-xl p-3">
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Statement Type</p>
+                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">Plate Stock ({activeTab})</p>
+              </div>
+              <div className="bg-white border border-gray-200/80 rounded-xl p-3">
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Filter</p>
+                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5 capitalize">{typeFilter === 'all' ? 'All Transactions' : typeFilter}</p>
+              </div>
+              <div className="bg-white border border-gray-200/80 rounded-xl p-3">
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Net Added</p>
+                <p className="text-xs sm:text-sm font-black text-indigo-700 mt-0.5">{(totalAdded - totalDeducted).toLocaleString()} Plates</p>
+              </div>
+              <div className="bg-white border border-gray-200/80 rounded-xl p-3">
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Generated On</p>
+                <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">
+                  {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                </p>
+              </div>
+            </div>
+          </div>
+
+        <div className="overflow-x-auto financial-statement-table-wrap min-h-75">
           <table className="w-full text-left whitespace-nowrap">
-            <thead>
-              <tr className="bg-gray-50/50 text-[11px] font-black uppercase text-gray-900 tracking-[0.12em] border-b border-gray-100">
-                <th className="px-6 py-4">Date & Time</th>
+            <thead className="sticky top-0 z-10 bg-indigo-600 text-white">
+              <tr className="text-[11px] font-black uppercase tracking-[0.12em] border-b border-indigo-700">
+                <th className="px-6 py-4">Txn Date</th>
                 <th className="px-6 py-4">Plate Name</th>
                 <th className="px-6 py-4 text-center">Action</th>
                 <th className="px-6 py-4 text-right">Quantity</th>
@@ -256,6 +417,32 @@ const PlateStockStatements = () => {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Bank Statement Summary Footer */}
+        <div className="p-6 border-t border-indigo-100 bg-slate-50/70">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+            <div>
+              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Total Plates Added</p>
+              <p className="text-sm font-black text-emerald-700 mt-0.5">{totalAdded.toLocaleString()} Plates</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Total Plates Deducted</p>
+              <p className="text-sm font-black text-red-600 mt-0.5">{totalDeducted.toLocaleString()} Plates</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Net Balance</p>
+              <p className="text-sm font-black text-gray-900 mt-0.5">{(totalAdded - totalDeducted).toLocaleString()} Plates</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">Entries In Statement</p>
+              <p className="text-sm font-black text-indigo-700 mt-0.5">{filteredTransactions.length}</p>
+            </div>
+          </div>
+          <p className="text-center text-[11px] italic font-semibold text-indigo-500 pt-3 border-t border-gray-200/70">
+            This is a computer generated statement and does not require signature. | {SELLER.name}
+          </p>
+        </div>
         </div>
       </div>
     </div>
