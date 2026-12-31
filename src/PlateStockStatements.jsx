@@ -109,6 +109,27 @@ const PlateStockStatements = () => {
     });
   };
 
+  const handleExportCSV = () => {
+    const headers = ['Txn Date', 'Plate Name', 'Action', 'Quantity', 'Party / Job', 'Balance After'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = filteredTransactions.map((item) => [
+      formatDateTime(item.createdAt),
+      item.plateName || '-',
+      item.transactionType === 'add' ? 'Stock Added' : 'Stock Deducted',
+      item.transactionType === 'add' ? `+${item.quantity || 0}` : `-${item.quantity || 0}`,
+      item.partyName || item.jobNumber || '-',
+      item.balanceAfter !== undefined ? item.balanceAfter : '-',
+    ]);
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Plate_Stock_Statement_${activeTab.replace(/\s+/g, '_')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="w-full px-4 mt-8 pb-12 text-gray-800 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
@@ -258,12 +279,11 @@ const PlateStockStatements = () => {
             </button>
             <button
               type="button"
-              disabled={isDownloadingPdf}
-              onClick={() => downloadAsPDF('printable-plate-statement', `Plate_Stock_Statement_${activeTab.replace(/\s+/g, '_')}`, setIsDownloadingPdf)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-sm transition-all shrink-0"
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all shrink-0"
             >
               <Download size={16} />
-              <span>{isDownloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+              <span>Export CSV</span>
             </button>
           </div>
         </div>

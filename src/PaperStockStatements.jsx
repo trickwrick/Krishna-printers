@@ -216,7 +216,31 @@ const PaperStockStatements = () => {
   useEffect(() => {
     const abortController = new AbortController();
     loadTransactions(abortController.signal);
-    return () => {
+    const handleExportCSV = () => {
+    const headers = ['Txn Date', 'Paper Name', 'GSM', 'Paper Size', 'Action', 'Quantity', 'Party / Job', 'Challan No', 'Balance After'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = filteredTransactions.map((item) => [
+      formatDateTime(item.createdAt),
+      item.paperName || item.stockName || '-',
+      item.gsm || '-',
+      item.paperSize || '-',
+      item.transactionType === 'add' ? 'Stock Added' : 'Stock Deducted',
+      item.transactionType === 'add' ? `+${item.quantity || 0}` : `-${item.quantity || 0}`,
+      item.partyName || item.jobNumber || '-',
+      item.challanNo || '-',
+      item.balanceAfter !== undefined ? item.balanceAfter : '-',
+    ]);
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Paper_Stock_Statement_${activeTab.replace(/\s+/g, '_')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return () => {
       abortController.abort();
     };
   }, []);
@@ -294,6 +318,30 @@ const PaperStockStatements = () => {
       minute: '2-digit',
       hour12: true,
     });
+  };
+
+  const handleExportCSV = () => {
+    const headers = ['Txn Date', 'Paper Name', 'GSM', 'Paper Size', 'Action', 'Quantity', 'Party / Job', 'Challan No', 'Balance After'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = filteredTransactions.map((item) => [
+      formatDateTime(item.createdAt),
+      item.paperName || item.stockName || '-',
+      item.gsm || '-',
+      item.paperSize || '-',
+      item.transactionType === 'add' ? 'Stock Added' : 'Stock Deducted',
+      item.transactionType === 'add' ? `+${item.quantity || 0}` : `-${item.quantity || 0}`,
+      item.partyName || item.jobNumber || '-',
+      item.challanNo || '-',
+      item.balanceAfter !== undefined ? item.balanceAfter : '-',
+    ]);
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Paper_Stock_Statement_${activeTab.replace(/\s+/g, '_')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -510,12 +558,11 @@ const PaperStockStatements = () => {
             </button>
             <button
               type="button"
-              disabled={isDownloadingPdf}
-              onClick={() => downloadAsPDF('printable-paper-statement', `Paper_Stock_Statement_${activeTab.replace(/\s+/g, '_')}`, setIsDownloadingPdf)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-sm transition-all shrink-0"
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all shrink-0"
             >
               <Download size={16} />
-              <span>{isDownloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+              <span>Export CSV</span>
             </button>
           </div>
         </div>
@@ -755,7 +802,31 @@ const PaperStockStatements = () => {
             : Math.max(0, modalAdded - modalDeducted))
           : 0;
 
-        return (
+        const handleExportCSV = () => {
+    const headers = ['Txn Date', 'Paper Name', 'GSM', 'Paper Size', 'Action', 'Quantity', 'Party / Job', 'Challan No', 'Balance After'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = filteredTransactions.map((item) => [
+      formatDateTime(item.createdAt),
+      item.paperName || item.stockName || '-',
+      item.gsm || '-',
+      item.paperSize || '-',
+      item.transactionType === 'add' ? 'Stock Added' : 'Stock Deducted',
+      item.transactionType === 'add' ? `+${item.quantity || 0}` : `-${item.quantity || 0}`,
+      item.partyName || item.jobNumber || '-',
+      item.challanNo || '-',
+      item.balanceAfter !== undefined ? item.balanceAfter : '-',
+    ]);
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Paper_Stock_Statement_${activeTab.replace(/\s+/g, '_')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
               {/* Header */}
