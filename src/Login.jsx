@@ -92,7 +92,7 @@ const Login = () => {
         window.location.reload();
         return;
       }
-      setError('Unable to connect to server. Try again or use krishna@gmail.com / krishna@123');
+      setError('Unable to connect to server. Please try again.');
     } finally {
       setIsLoading(false);
     }
