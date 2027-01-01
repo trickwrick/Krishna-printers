@@ -738,7 +738,7 @@ export default function App() {
 
           <div className="flex items-center gap-2 text-xl font-bold text-gray-900 tracking-tight">
             {siteSettings.logo ? (
-              <img src={siteSettings.logo} alt="Site Logo" className="h-8 w-auto object-contain" />
+              <img src={siteSettings.logo} alt="Site Logo" className="h-11 w-auto object-contain" />
             ) : (
               <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white shrink-0">
                 <Building size={20} />

@@ -43,3 +43,4 @@ output.log
 release/
 crm_deploy.zip
 crm_deploy_temp/
+Backup_*/
